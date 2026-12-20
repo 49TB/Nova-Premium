@@ -3,62 +3,95 @@ package dev.novapremium.module.modules;
 import dev.novapremium.config.ConfigManager;
 import dev.novapremium.module.Category;
 import dev.novapremium.module.Module;
-import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.module.setting.ColorSetting;
 import dev.novapremium.module.setting.ModeSetting;
 import dev.novapremium.module.setting.Setting;
+import dev.novapremium.module.setting.SliderSetting;
 import dev.novapremium.util.Theme;
+import dev.novapremium.util.ThemeTextureManager;
+import dev.novapremium.util.WallpaperGenerator;
+
+import java.util.List;
 
 /**
- * Client-wide accent theme.
+ * Client-wide wallpaper and frosted-glass theme.
  * <p>
  * This is a configuration module, not a gameplay toggle: it is always active so switching it
- * "off" can never silently throw the whole UI back to the default Nova Gold palette. The
- * default preset is {"Nova Gold"} (primary {@code #FFE5B84B}, secondary {@code #FFC69320},
- * gradient on); Cyber Cyan, Midnight Purple, Crimson Red, Emerald, Monochrome and Custom
- * remain one click away. Its preset, two RGBA colours and
- * the gradient switch are still normal settings, so the ClickGUI renders them and
- * {@code ConfigManager} persists them with everything else.
+ * "off" can never silently throw the whole UI back to the default Nova Gold palette. Every
+ * built-in preset bundles a procedural HD wallpaper, a primary and secondary accent, and a
+ * theme-tinted window veil; {@code Custom} is selected automatically as soon as the player
+ * edits a colour or picks a wallpaper by hand.
  * <p>
- * State changes are event driven rather than sampled while drawing:
- * <ul>
- *     <li>Picking a preset applies its two colours through the {@link ModeSetting} observer.</li>
- *     <li>Editing either colour by hand flips the selector to {@code Custom} through the
- *     {@link ColorSetting} observer, and copies the picked channels into the custom palette.
- *     </li>
- *     <li>Loading a config keeps the observers quiet and reconciles once in
- *     {@link #onConfigLoaded()}.</li>
- * </ul>
- * The player's own palette lives in a second pair of {@link ColorSetting}s
- * ({@code "Custom Primary"} / {@code "Custom Secondary"}). They are ordinary settings, so they
- * are written to and read from {@code nova-premium.json} under their own keys, but the ClickGUI hides
- * them: selecting {@code Crimson Red} overwrites only the live {@code Primary}/{@code Secondary},
- * so choosing {@code Custom} again restores exactly the channels the player last picked.
- * {@link Theme} is therefore a pure read of the current values and never mutates settings
- * during a frame.
+ * Exposed settings (in ClickGUI order): the visual swatch grid replaces the hidden
+ * {@code Preset} mode, then {@code Wallpaper} (cycles every built-in wallpaper plus the custom
+ * files found in {@code config/nova-premium/themes/}, followed by the Refresh button),
+ * {@code Wallpaper Opacity}, {@code Glass Blur / Dim}, {@code Accent Flow},
+ * {@code Primary Color} and {@code Secondary Color}. The {@code Window Tint} setting is
+ * internal preset storage and is hidden from the row list, exactly like the preset selector.
+ * <p>
+ * State changes are event driven rather than sampled while drawing. Loading a config keeps
+ * the observers quiet and reconciles once in {@link #onConfigLoaded()}.
  */
 public final class ThemeModule extends Module {
-    /** Built-in palettes, in display order. */
-    public enum Preset {
-        NOVA_GOLD("Nova Gold", Theme.DEFAULT_PRIMARY, Theme.DEFAULT_SECONDARY),
-        CYBER_CYAN("Cyber Cyan", 0xFF22D3EE, 0xFF0EA5E9),
-        MIDNIGHT_PURPLE("Midnight Purple", 0xFFA78BFA, 0xFF7C3AED),
-        CRIMSON_RED("Crimson Red", 0xFFFF4D6D, 0xFFC2185B),
-        EMERALD("Emerald", 0xFF34D399, 0xFF0E9F6E),
-        MONOCHROME("Monochrome", 0xFFF1F5F9, 0xFF94A3B8);
+    /** How the primary and secondary accents move over time. */
+    public enum Flow {
+        STATIC("Static"),
+        GRADIENT("Gradient"),
+        BREATHING("Breathing"),
+        LIQUID_SHIFT("Liquid Shift");
 
         private final String displayName;
-        private final int primary;
-        private final int secondary;
 
-        Preset(String displayName, int primary, int secondary) {
+        Flow(String displayName) {
             this.displayName = displayName;
-            this.primary = primary;
-            this.secondary = secondary;
         }
 
         public String getDisplayName() {
             return this.displayName;
+        }
+
+        public static String[] displayNames() {
+            Flow[] flows = values();
+            String[] names = new String[flows.length];
+            for (int i = 0; i < flows.length; i++) {
+                names[i] = flows[i].displayName;
+            }
+            return names;
+        }
+    }
+
+    /** Built-in wallpaper + glass palettes, in display order. */
+    public enum Preset {
+        NOVA_GOLD("Nova Gold", WallpaperGenerator.OBSIDIAN_GOLD, 0xFFE5B84B, 0xFFC69320, 0xB80D0C0A),
+        CRIMSON_ECLIPSE("Crimson Eclipse", WallpaperGenerator.CRIMSON_SMOKE, 0xFFFF3B5C, 0xFFB81D3A, 0xBA11090B),
+        ARCTIC_ZERO("Arctic Zero", WallpaperGenerator.ARCTIC_FROST, 0xFF38BDF8, 0xFF0284C7, 0xB8080D14),
+        AMETHYST_VOID("Amethyst Void", WallpaperGenerator.AMETHYST_NEBULA, 0xFFA855F7, 0xFF6D28D9, 0xB80D0914),
+        EMERALD_VENOM("Emerald Venom", WallpaperGenerator.EMERALD_AURORA, 0xFF10B981, 0xFF047857, 0xB808100C),
+        CYBER_CARBON("Cyber Carbon", WallpaperGenerator.CYBER_CARBON, 0xFF22D3EE, 0xFF0EA5E9, 0xB5090D10),
+        SAKURA_DUSK("Sakura Dusk", WallpaperGenerator.SAKURA_DUSK, 0xFFF472B6, 0xFFDB2777, 0xB8120A0F),
+        PHANTOM_NOIR("Phantom Noir", WallpaperGenerator.PURE_MATTE, 0xFFF4F4F5, 0xFF71717A, 0xD809090B);
+
+        private final String displayName;
+        private final String wallpaper;
+        private final int primary;
+        private final int secondary;
+        private final int windowTint;
+
+        Preset(String displayName, String wallpaper, int primary, int secondary, int windowTint) {
+            this.displayName = displayName;
+            this.wallpaper = wallpaper;
+            this.primary = primary;
+            this.secondary = secondary;
+            this.windowTint = windowTint;
+        }
+
+        public String getDisplayName() {
+            return this.displayName;
+        }
+
+        /** Stable key of the preset's built-in wallpaper. */
+        public String getWallpaper() {
+            return this.wallpaper;
         }
 
         public int getPrimary() {
@@ -68,34 +101,52 @@ public final class ThemeModule extends Module {
         public int getSecondary() {
             return this.secondary;
         }
+
+        public int getWindowTint() {
+            return this.windowTint;
+        }
     }
 
-    /** Every chip the preset picker draws: the built-in palettes plus {@code Custom}. */
+    /** Every swatch the preset grid draws: the eight built-in presets plus {@code Custom}. */
     public static final int PRESET_COUNT = Preset.values().length + 1;
     /** Index of the synthetic {@code Custom} mode, right after the built-in presets. */
     public static final int CUSTOM_INDEX = Preset.values().length;
 
+    private static final String DEFAULT_WALLPAPER = WallpaperGenerator.OBSIDIAN_GOLD;
     private static ThemeModule instance;
 
-    private final ModeSetting preset = addSetting(new ModeSetting("Preset", 0, modeNames()));
-    private final ColorSetting primary = addSetting(new ColorSetting("Primary", Theme.DEFAULT_PRIMARY));
-    private final ColorSetting secondary = addSetting(new ColorSetting("Secondary", Theme.DEFAULT_SECONDARY));
-    /** The player's own palette, kept apart from the preset-driven live colours. */
-    private final ColorSetting customPrimary =
-            addSetting(new ColorSetting("Custom Primary", Theme.DEFAULT_PRIMARY));
-    private final ColorSetting customSecondary =
-            addSetting(new ColorSetting("Custom Secondary", Theme.DEFAULT_SECONDARY));
-    private final BooleanSetting gradient = addSetting(new BooleanSetting("Gradient", true));
+    static {
+        // Starts the built-in wallpaper warm-up before any module setting asks for the list.
+        ThemeTextureManager.init();
+    }
 
-    /** Guards the preset -> colour writes so they do not look like a manual colour edit. */
+    private final ModeSetting preset = addSetting(new ModeSetting("Preset", 0, presetModeNames()));
+    private final ModeSetting wallpaper =
+            addSetting(new ModeSetting("Wallpaper", 0, wallpaperModeNames()));
+    private final SliderSetting wallpaperOpacity =
+            addSetting(new SliderSetting("Wallpaper Opacity", 0.0F, 1.0F, 0.85F, true, 0.01F));
+    private final SliderSetting glassDim =
+            addSetting(new SliderSetting("Glass Blur / Dim", 0.0F, 1.0F, 0.55F, true, 0.01F));
+    private final ModeSetting accentFlow =
+            addSetting(new ModeSetting("Accent Flow", 1, Flow.displayNames()));
+    private final ColorSetting primary =
+            addSetting(new ColorSetting("Primary Color", Theme.DEFAULT_PRIMARY));
+    private final ColorSetting secondary =
+            addSetting(new ColorSetting("Secondary Color", Theme.DEFAULT_SECONDARY));
+    /** Theme-tinted glass veil; internal preset storage, hidden from the ClickGUI row list. */
+    private final ColorSetting windowTint =
+            addSetting(new ColorSetting("Window Tint", Theme.DEFAULT_WINDOW_TINT));
+
+    /** Guards the preset -> setting writes so they do not look like manual user edits. */
     private boolean applyingPreset;
 
     public ThemeModule() {
         super("Theme", Category.CLIENT,
-                "Always-on accent colours: presets, custom RGBA, gradients and a 2D picker.", true);
-        this.preset.setChangeListener(this::applySelectedPreset);
-        this.primary.setChangeListener(this::markCustom);
-        this.secondary.setChangeListener(this::markCustom);
+                "Wallpapers, frosted glass and animated accent presets for the whole client.", true);
+        this.preset.setChangeListener(this::onPresetSelectionChanged);
+        this.wallpaper.setChangeListener(this::onWallpaperSelectionChanged);
+        this.primary.setChangeListener(this::onColorEdited);
+        this.secondary.setChangeListener(this::onColorEdited);
         instance = this;
     }
 
@@ -126,28 +177,43 @@ public final class ThemeModule extends Module {
 
     @Override
     public void onConfigLoaded() {
-        // No saved Preset (or an unknown name) means the saved channels are authoritative and
-        // simply become the custom palette.
+        // A config may name a custom wallpaper that was added or removed since the last run.
+        syncWallpapers();
         if (!this.preset.wasLoaded()) {
-            syncCustomFromLive();
+            // No saved Preset (or an unknown name): the saved channels are authoritative and
+            // simply become the custom theme.
+            this.preset.setIndexSilently(CUSTOM_INDEX);
+            if (!this.wallpaper.wasLoaded()) {
+                selectWallpaperSilently(DEFAULT_WALLPAPER);
+            }
             return;
         }
         int index = this.preset.getIndex();
         if (index == CUSTOM_INDEX) {
-            applyCustom();
+            if (!this.wallpaper.wasLoaded()) {
+                selectWallpaperSilently(DEFAULT_WALLPAPER);
+            }
         } else if (index >= 0 && index < Preset.values().length) {
             applyPreset(Preset.values()[index]);
         } else {
-            syncCustomFromLive();
+            this.preset.setIndexSilently(CUSTOM_INDEX);
         }
     }
+
+    /* --------------------------------------------------------------- accessors */
 
     public ModeSetting presetSetting() {
         return this.preset;
     }
 
-    public boolean gradientEnabled() {
-        return this.gradient.getValue();
+    public ModeSetting wallpaperSetting() {
+        return this.wallpaper;
+    }
+
+    /** Live accent flow. */
+    public Flow accentFlow() {
+        Flow[] flows = Flow.values();
+        return flows[Math.floorMod(this.accentFlow.getIndex(), flows.length)];
     }
 
     public int primaryColor() {
@@ -158,36 +224,82 @@ public final class ThemeModule extends Module {
         return this.secondary.getColor();
     }
 
-    /** The saved custom primary, shown on the {@code Custom} chip even while a preset is active. */
-    public int customPrimaryColor() {
-        return this.customPrimary.getColor();
+    public int windowTintColor() {
+        return this.windowTint.getColor();
     }
 
-    /** The saved custom secondary, shown on the {@code Custom} chip. */
-    public int customSecondaryColor() {
-        return this.customSecondary.getColor();
+    /** Wallpaper opacity as 0..1 (the slider shows it as 0%..100%). */
+    public float wallpaperOpacity() {
+        return this.wallpaperOpacity.getValue();
+    }
+
+    /** Frosted-glass dim depth as 0..1 (the slider shows it as 0%..100%). */
+    public float glassDim() {
+        return this.glassDim.getValue();
+    }
+
+    /** Stable key of the selected wallpaper; falls back to the default art if missing. */
+    public String wallpaperKey() {
+        ThemeTextureManager.WallpaperEntry entry =
+                ThemeTextureManager.findByDisplayName(this.wallpaper.getValue());
+        return entry != null ? entry.key() : DEFAULT_WALLPAPER;
     }
 
     /**
-     * Whether a setting is internal palette storage rather than a row the ClickGUI should draw.
-     * The custom channels are edited through the normal Primary/Secondary pickers.
+     * Whether a setting is internal storage rather than a row the ClickGUI should draw.
+     * The window tint is owned by the presets and manual colour picks.
      */
     public boolean isCustomStorage(Setting setting) {
-        return setting == this.customPrimary || setting == this.customSecondary;
+        return setting == this.windowTint;
+    }
+
+    /** Rescans the custom wallpaper folder and resyncs the selector. */
+    public void refreshWallpapers() {
+        ThemeTextureManager.rescanCustom();
+        syncWallpapers();
+        if (!ConfigManager.isLoading()) {
+            ConfigManager.requestSave();
+        }
     }
 
     /**
-     * Applies the palette selected in the preset setting. Called for live mode changes and
-     * once after a config load; never for a plain colour edit.
+     * Keeps the wallpaper selector in step with the manager's list (built-ins plus custom
+     * files), preserving the current choice whenever it is still available.
      */
-    private void applySelectedPreset() {
-        if (ConfigManager.isLoading()) {
+    public void syncWallpapers() {
+        List<String> names = ThemeTextureManager.displayNames();
+        String current = this.wallpaper.getValue();
+        this.wallpaper.setModes(names, current);
+    }
+
+    /* ---------------------------------------------------------------- selection */
+
+    /**
+     * Applies a built-in preset (wallpaper, colours and window tint) or switches to the
+     * {@code Custom} swatch without changing the live values. Persists immediately.
+     */
+    public void selectPreset(int index) {
+        if (index < 0 || index >= PRESET_COUNT) {
+            return;
+        }
+        if (index == CUSTOM_INDEX) {
+            if (this.preset.getIndex() != CUSTOM_INDEX) {
+                this.preset.setIndexSilently(CUSTOM_INDEX);
+                ConfigManager.save();
+            }
+            return;
+        }
+        applyPreset(Preset.values()[index]);
+        this.preset.setIndexSilently(index);
+        ConfigManager.save();
+    }
+
+    private void onPresetSelectionChanged() {
+        if (ConfigManager.isLoading() || this.applyingPreset) {
             return;
         }
         int index = this.preset.getIndex();
-        if (index == CUSTOM_INDEX) {
-            applyCustom();
-        } else if (index >= 0 && index < Preset.values().length) {
+        if (index >= 0 && index < Preset.values().length) {
             applyPreset(Preset.values()[index]);
         }
     }
@@ -195,60 +307,60 @@ public final class ThemeModule extends Module {
     private void applyPreset(Preset preset) {
         this.applyingPreset = true;
         try {
+            selectWallpaperSilently(preset.getWallpaper());
             this.primary.setColor(preset.getPrimary());
             this.secondary.setColor(preset.getSecondary());
+            this.windowTint.setColor(preset.getWindowTint());
         } finally {
             this.applyingPreset = false;
         }
     }
 
-    /** Restores the player's saved palette into the live colours. */
-    private void applyCustom() {
-        this.applyingPreset = true;
-        try {
-            this.primary.setColor(this.customPrimary.getColor());
-            this.secondary.setColor(this.customSecondary.getColor());
-        } finally {
-            this.applyingPreset = false;
+    private void selectWallpaperSilently(String wallpaperKey) {
+        int index = this.wallpaper.getModes().indexOf(ThemeTextureManager.displayNameFor(wallpaperKey));
+        if (index >= 0) {
+            this.wallpaper.setIndexSilently(index);
         }
     }
 
-    /** Copies the live channels into the custom palette so they survive a preset switch. */
-    private void syncCustomFromLive() {
-        boolean wasApplying = this.applyingPreset;
-        this.applyingPreset = true;
-        try {
-            this.customPrimary.setColor(this.primary.getColor());
-            this.customSecondary.setColor(this.secondary.getColor());
-        } finally {
-            this.applyingPreset = wasApplying;
-        }
-    }
-
-    /** A hand-edited channel makes the saved theme a custom palette. */
-    private void markCustom() {
+    /** A hand-picked wallpaper that no longer matches the active preset becomes Custom. */
+    private void onWallpaperSelectionChanged() {
         if (this.applyingPreset || ConfigManager.isLoading()) {
             return;
         }
-        syncCustomFromLive();
-        if (this.preset.getIndex() != CUSTOM_INDEX) {
-            // Silent: dragging the picker must not write the whole config from a render frame.
-            // The colour setting already queued a coalesced save for the next tick.
-            this.preset.setIndexSilently(CUSTOM_INDEX);
-            ConfigManager.requestSave();
-        }
-    }
-
-    /** Applies a built-in palette or restores the custom one; used by the ClickGUI chips. */
-    public void selectPreset(int index) {
-        if (index < 0 || index >= PRESET_COUNT) {
+        ThemeTextureManager.WallpaperEntry entry =
+                ThemeTextureManager.findByDisplayName(this.wallpaper.getValue());
+        if (entry == null) {
             return;
         }
-        // setIndex fires the observer, which applies the preset or restores the custom palette.
-        this.preset.setIndex(index);
+        int active = this.preset.getIndex();
+        if (active >= 0 && active < Preset.values().length
+                && !Preset.values()[active].getWallpaper().equals(entry.key())) {
+            markCustom();
+            // ModeSetting already wrote the config with the old preset name; rewrite it now
+            // so the file on disk is immediately consistent with the Custom selection.
+            ConfigManager.save();
+        }
     }
 
-    private static String[] modeNames() {
+    /** A hand-edited colour makes the saved theme a custom palette. */
+    private void onColorEdited() {
+        if (this.applyingPreset || ConfigManager.isLoading()) {
+            return;
+        }
+        markCustom();
+    }
+
+    private void markCustom() {
+        if (this.preset.getIndex() != CUSTOM_INDEX) {
+            // Silent: dragging a picker must not write the whole config from a render frame.
+            // The edited setting already queued a coalesced save for the next tick.
+            this.preset.setIndexSilently(CUSTOM_INDEX);
+        }
+        ConfigManager.requestSave();
+    }
+
+    private static String[] presetModeNames() {
         Preset[] presets = Preset.values();
         String[] names = new String[presets.length + 1];
         for (int i = 0; i < presets.length; i++) {
@@ -256,5 +368,10 @@ public final class ThemeModule extends Module {
         }
         names[presets.length] = "Custom";
         return names;
+    }
+
+    private static String[] wallpaperModeNames() {
+        List<String> names = ThemeTextureManager.displayNames();
+        return names.toArray(new String[0]);
     }
 }

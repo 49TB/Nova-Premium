@@ -16,9 +16,10 @@ import dev.novapremium.util.Brand;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.KeyNames;
 import dev.novapremium.util.Logo;
-import dev.novapremium.util.MarbleVeins;
 import dev.novapremium.util.RenderUtils;
 import dev.novapremium.util.Theme;
+import dev.novapremium.util.ThemeTextureManager;
+import dev.novapremium.util.WallpaperGenerator;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -27,6 +28,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
@@ -40,12 +42,14 @@ import java.util.Map;
  * The Nova Premium ClickGUI: a centered, soft-rounded dark glass window in a clean modern PvP
  * style.
  * <p>
- * Every shape on the modal - the window, the marble veins, the cards, the toggle pills, the
- * search field, the filter segment and the settings chips - is painted through
- * {@link RenderUtils} (which delegates to the SDF renderer), so every corner is anti-aliased at the sub-pixel
- * level at any GUI scale. The modal itself is a deep charcoal translucent plate
- * ({@code #E60D0D10}) with soft organic gold/accent marble veins clipped strictly inside its
- * rounded bounds and a crisp one-pixel theme-tinted rim.
+ * Every shape on the modal - the cards, the toggle pills, the search field, the filter
+ * segment, the settings chips and the theme swatch cards - is painted through
+ * {@link RenderUtils} (which delegates to the SDF renderer), so every corner is anti-aliased
+ * at the sub-pixel level at any GUI scale. The modal itself is a frosted-glass window: the
+ * active theme's HD wallpaper is aspect-filled and clipped to the exact 15px rounded
+ * silhouette by {@link ThemeTextureManager}, veiled with the theme's dark glass tint, then
+ * layered under the frosted-glass sidebar and cards before a crisp one-pixel accent rim is
+ * drawn on top.
  * <p>
  * The header carries the linear-filtered logo with the "Nova Premium" wordmark, a centered
  * search pill with a drawn magnifying-glass icon and a rounded HUD button. The left sidebar
@@ -95,12 +99,16 @@ public final class ClickGuiScreen extends Screen {
     /** Bands used to rasterise the hue and alpha bars. */
     private static final int PICKER_BANDS = 32;
 
-    /** Shared geometry of the Theme preset chip grid (one owner for layout and hit-testing). */
-    private static final float PRESET_PAD_X = 10.0F;
-    private static final float PRESET_ROW_TOP = 16.0F;
-    private static final float PRESET_CHIP_HEIGHT = 24.0F;
-    private static final float PRESET_CHIP_GAP = 4.0F;
-    private static final float PRESET_BOTTOM_PAD = 14.0F;
+    /** Shared geometry of the Theme visual swatch grid (one owner for layout and hit-testing). */
+    private static final float SWATCH_TOP_PAD = 18.0F;
+    private static final float SWATCH_BOTTOM_PAD = 8.0F;
+    private static final float SWATCH_CARD_HEIGHT = 70.0F;
+    private static final float SWATCH_CARD_GAP = 8.0F;
+    private static final float SWATCH_CARD_RADIUS = 9.0F;
+    private static final float SWATCH_PREVIEW_INSET = 6.0F;
+    private static final float SWATCH_PREVIEW_HEIGHT = 38.0F;
+    private static final float SWATCH_PREVIEW_RADIUS = 7.0F;
+    private static final float ROW_REFRESH = 28.0F;
 
     private static final float HUD_BUTTON_WIDTH = 48.0F;
     private static final float HUD_BUTTON_HEIGHT = 24.0F;
@@ -118,25 +126,14 @@ public final class ClickGuiScreen extends Screen {
 
     /* --------------------------------------------------------------- colours */
 
-    /** Main modal plate: deep obsidian translucent (#E60D0D10). */
-    private static final int MODAL_FILL = 0xE60D0D10;
-    /** Alpha of the one-pixel theme rim (#40... with the Nova Gold default). */
+    /** Alpha of the one-pixel theme rim across the modal silhouette. */
     private static final int MODAL_RIM_ALPHA = 64;
-    /** Card plate: #16161B at ~85% opacity. */
-    private static final int CARD_FILL = 0xD916161B;
-    /** Card plate while hovered: the same family, lifted slightly. */
-    private static final int CARD_FILL_HOVER = 0xEB1C1C23;
-    /** Card outline: #282830. */
-    private static final int CARD_BORDER = 0xFF282830;
     private static final int TEXT_PRIMARY = 0xFFF4F4F8;
     private static final int TEXT_SECONDARY = 0xFF8A8A96;
     private static final int TEXT_MUTED = 0xFF6E6E78;
     /** Toggle pill track while off: #2A2A32. */
     private static final int SWITCH_TRACK_OFF = 0xFF2A2A32;
     private static final int SWITCH_KNOB_OFF = 0xFF7A7A86;
-    /** Bright cream knob while on. */
-    private static final int SWITCH_KNOB_ON = 0xFFFFF6E3;
-    private static final int SWITCH_TEXT_DARK = 0xFF14141A;
 
     private static final String BRAND_TITLE = "Nova Premium";
     private static final String SEARCH_PLACEHOLDER = "Search every module...";
@@ -148,6 +145,8 @@ public final class ClickGuiScreen extends Screen {
     private final Map<Object, Animation> toggleAnimations = new HashMap<>();
     private final Map<Module, Animation> hoverAnimations = new HashMap<>();
     private final Animation gridScrollAnimation = new Animation(18.0F);
+    /** Click feedback pulse per theme swatch card (1 -> 0 after selecting). */
+    private final Map<Integer, Animation> swatchPulses = new HashMap<>();
 
     private Screen returnScreen;
     /** The key that opened this GUI, ignored until it is released so key-repeat cannot close it. */
@@ -223,6 +222,8 @@ public final class ClickGuiScreen extends Screen {
     private float maxScroll;
     private float layerOffset;
     private TextSetting editingText;
+    /** Timestamp of the last Refresh Custom Wallpapers click, for the short success readout. */
+    private long refreshFlashAt;
 
     public ClickGuiScreen() {
         super(Text.literal(BRAND_TITLE));
@@ -265,6 +266,10 @@ public final class ClickGuiScreen extends Screen {
             this.settingsView = true;
             this.layer.snapTo(0.0F);
             this.layer.setTarget(1.0F);
+            if (module instanceof ThemeModule theme) {
+                // Opening the Theme page always picks up files dropped into the folder.
+                theme.refreshWallpapers();
+            }
         }
     }
 
@@ -377,20 +382,20 @@ public final class ClickGuiScreen extends Screen {
         }
     }
 
-    private static int presetColumns(float width) {
-        return width >= 300.0F ? 3 : 2;
+    private static int swatchColumns(float width) {
+        return width >= 330.0F ? 3 : 2;
     }
 
-    private static float presetRowHeight(float width) {
-        int columns = presetColumns(width);
+    private static float swatchRowHeight(float width) {
+        int columns = swatchColumns(width);
         int rows = (ThemeModule.PRESET_COUNT + columns - 1) / columns;
-        return PRESET_ROW_TOP + rows * PRESET_CHIP_HEIGHT + (rows - 1) * PRESET_CHIP_GAP
-                + PRESET_BOTTOM_PAD;
+        return SWATCH_TOP_PAD + rows * SWATCH_CARD_HEIGHT + (rows - 1) * SWATCH_CARD_GAP
+                + SWATCH_BOTTOM_PAD;
     }
 
-    private static float presetChipWidth(float rowWidth) {
-        int columns = presetColumns(rowWidth);
-        return (rowWidth - PRESET_PAD_X * 2.0F - (columns - 1) * PRESET_CHIP_GAP) / columns;
+    private static float swatchCardWidth(float rowWidth) {
+        int columns = swatchColumns(rowWidth);
+        return (rowWidth - (columns - 1) * SWATCH_CARD_GAP) / columns;
     }
 
     private void layoutRows() {
@@ -407,11 +412,11 @@ public final class ClickGuiScreen extends Screen {
 
         ThemeModule theme = this.selected instanceof ThemeModule module ? module : null;
         if (theme != null) {
-            // The preset chips replace both the (meaningless) global keybind and the plain
-            // mode row: seven swatches are far easier to read than cycling a single chip.
-            float presetHeight = presetRowHeight(width);
-            this.rows.add(new Row(RowKind.PRESETS, null, x, y, width, presetHeight));
-            y += presetHeight + ROW_GAP;
+            // The visual swatch grid replaces both the (meaningless) global keybind and the
+            // hidden Preset mode row: nine picture cards read far better than cycling a chip.
+            float swatchHeight = swatchRowHeight(width);
+            this.rows.add(new Row(RowKind.SWATCHES, null, x, y, width, swatchHeight));
+            y += swatchHeight + ROW_GAP;
         } else {
             this.rows.add(new Row(RowKind.KEYBIND, null, x, y, width, ROW_KEYBIND));
             y += ROW_KEYBIND + ROW_GAP;
@@ -443,6 +448,11 @@ public final class ClickGuiScreen extends Screen {
             } else if (setting instanceof ColorSetting) {
                 this.rows.add(new Row(RowKind.COLOR, setting, x, y, width, ROW_COLOR));
                 y += ROW_COLOR + ROW_GAP;
+            }
+            if (theme != null && setting == theme.wallpaperSetting()) {
+                // The rescan button sits directly under the wallpaper selector it refreshes.
+                this.rows.add(new Row(RowKind.REFRESH, null, x, y, width, ROW_REFRESH));
+                y += ROW_REFRESH + ROW_GAP;
             }
         }
 
@@ -509,25 +519,45 @@ public final class ClickGuiScreen extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         TextRenderer textRenderer = this.client.textRenderer;
 
+        ThemeModule theme = ThemeModule.instance();
+        float wallpaperOpacity = theme == null ? 0.85F : theme.wallpaperOpacity();
+        float glassDim = theme == null ? 0.55F : theme.glassDim();
+        String wallpaperKey = theme == null ? WallpaperGenerator.OBSIDIAN_GOLD : theme.wallpaperKey();
+
         // Dim the world so the glass window reads as a modal.
         context.fill(0, 0, this.width, this.height, ColorUtils.rgba(0x04040A, 120));
 
-        // Soft ambient bloom, then the dark matte glass plate itself (SDF, anti-aliased).
+        // Soft ambient bloom, then the frosted-glass base plate: one SDF rounded rectangle in
+        // the sidebar glass colour, clipped to the exact 15px window silhouette.
         RenderUtils.glow(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
-                MODAL_RADIUS, Theme.primary(26), 4, 11.0F);
+                MODAL_RADIUS, Theme.glow(30), 4, 12.0F);
         RenderUtils.roundedRect(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
-                MODAL_RADIUS, MODAL_FILL);
+                MODAL_RADIUS, Theme.sidebarBg());
 
-        // Organic gold/accent marble veins, strictly inside the rounded modal bounds.
-        MarbleVeins.render(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
-                MODAL_RADIUS);
+        // Content side (right of the sidebar divider): the theme-tinted veil, the HD wallpaper
+        // clipped to the exact rounded silhouette, then the frosted-glass dim layer. The
+        // scissor cuts these layers straight at the divider so the sidebar rail keeps its
+        // deeper glass tone, while the wallpaper's own alpha mask owns every rounded corner.
+        context.enableScissor((int) Math.floor(this.sidebarDividerX), (int) Math.floor(this.panelY),
+                (int) Math.ceil(this.panelX + this.panelWidth),
+                (int) Math.ceil(this.panelY + this.panelHeight));
+        RenderUtils.roundedRect(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
+                MODAL_RADIUS, Theme.windowTint());
+        if (wallpaperOpacity > 0.004F) {
+            ThemeTextureManager.drawWindowWallpaper(context, wallpaperKey, this.panelX, this.panelY,
+                    this.panelWidth, this.panelHeight, MODAL_RADIUS,
+                    Math.round(255.0F * MathHelper.clamp(wallpaperOpacity, 0.0F, 1.0F)));
+        }
+        if (glassDim > 0.004F) {
+            RenderUtils.roundedRect(context, this.panelX, this.panelY, this.panelWidth,
+                    this.panelHeight, MODAL_RADIUS,
+                    ColorUtils.scaleAlpha(Theme.windowTint(), MathHelper.clamp(glassDim, 0.0F, 1.0F)));
+        }
+        context.disableScissor();
 
-        // Faint top sheen and the crisp one-pixel theme rim around the modal.
+        // Faint top sheen across the glass.
         RenderUtils.hairline(context, this.panelX + MODAL_RADIUS + 10.0F, this.panelY + 1.0F,
                 this.panelWidth - (MODAL_RADIUS + 10.0F) * 2.0F, ColorUtils.rgba(0xFFFFFF, 24));
-        RenderUtils.roundedBorderGradient(context, this.panelX, this.panelY, this.panelWidth,
-                this.panelHeight, MODAL_RADIUS, 1.0F, Theme.left(MODAL_RIM_ALPHA),
-                Theme.right(MODAL_RIM_ALPHA));
 
         renderHeader(context, textRenderer, mouseX, mouseY);
         renderSidebar(context, textRenderer, mouseX, mouseY);
@@ -542,6 +572,11 @@ public final class ClickGuiScreen extends Screen {
         }
 
         renderFooter(context, textRenderer);
+
+        // Crisp 1.0f SDF accent ring drawn last, on top of every layer inside the window.
+        RenderUtils.roundedBorderGradient(context, this.panelX, this.panelY, this.panelWidth,
+                this.panelHeight, MODAL_RADIUS, 1.0F, Theme.left(MODAL_RIM_ALPHA),
+                Theme.right(MODAL_RIM_ALPHA));
     }
 
     /* --------------------------------------------------------------- header */
@@ -556,9 +591,9 @@ public final class ClickGuiScreen extends Screen {
         boolean searchHover = isInside(mouseX, mouseY, this.searchX, this.searchY,
                 this.searchWidth, this.searchHeight);
         RenderUtils.roundedRect(context, this.searchX, this.searchY, this.searchWidth,
-                this.searchHeight, 10.0F, ColorUtils.rgba(0x07070A, 150));
-        int searchBorder = this.searchFocused ? Theme.primary(170)
-                : searchHover ? Theme.primary(85) : ColorUtils.rgba(0xFFFFFF, 22);
+                this.searchHeight, 10.0F, ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.78F));
+        int searchBorder = this.searchFocused ? Theme.accentBorder(190)
+                : searchHover ? Theme.accentBorder(100) : Theme.border();
         RenderUtils.roundedBorder(context, this.searchX, this.searchY, this.searchWidth,
                 this.searchHeight, 10.0F, 1.0F, searchBorder);
 
@@ -617,10 +652,11 @@ public final class ClickGuiScreen extends Screen {
     /* -------------------------------------------------------------- sidebar */
 
     private void renderSidebar(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
-        // Subtle one-pixel divider between the category rail and the content area.
+        // Frosted sidebar glass: the base plate in render() already uses the deeper sidebar
+        // tone; here we draw the crisp 1px theme divider between the rail and the content.
         RenderUtils.roundedRect(context, this.sidebarDividerX, this.panelY + HEADER_HEIGHT,
                 1.0F, this.panelHeight - HEADER_HEIGHT - FOOTER_HEIGHT, 0.5F,
-                ColorUtils.rgba(0xFFFFFF, 16));
+                Theme.border());
         // Group header label: small, uppercase, muted grey.
         RenderUtils.spacedText(context, textRenderer, SIDEBAR_LABEL, this.sidebarLabelX,
                 this.sidebarLabelY, 1, TEXT_MUTED, false);
@@ -631,13 +667,13 @@ public final class ClickGuiScreen extends Screen {
             if (active) {
                 if (Theme.gradient()) {
                     RenderUtils.roundedHorizontalGradient(context, tab.x, tab.y, tab.width,
-                            tab.height, 8.0F, Theme.left(46), Theme.right(40));
+                            tab.height, 8.0F, Theme.left(52), Theme.right(44));
                 } else {
                     RenderUtils.roundedRect(context, tab.x, tab.y, tab.width, tab.height, 8.0F,
-                            Theme.primary(40));
+                            Theme.primary(44));
                 }
                 RenderUtils.roundedBorderGradient(context, tab.x, tab.y, tab.width, tab.height,
-                        8.0F, 1.0F, Theme.left(100), Theme.right(72));
+                        8.0F, 1.0F, Theme.left(115), Theme.right(85));
                 // Crisp two-pixel accent indicator on the left edge of the active pill.
                 float barHeight = Math.min(tab.height - 12.0F, 14.0F);
                 RenderUtils.roundedRect(context, tab.x + 3.0F,
@@ -768,9 +804,9 @@ public final class ClickGuiScreen extends Screen {
         float y = this.filterY;
         float radius = FILTER_HEIGHT / 2.0F;
         RenderUtils.roundedRect(context, x, y, FILTER_WIDTH, FILTER_HEIGHT, radius,
-                ColorUtils.rgba(0x060608, 150));
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.82F));
         RenderUtils.roundedBorder(context, x, y, FILTER_WIDTH, FILTER_HEIGHT, radius, 1.0F,
-                ColorUtils.rgba(0xFFFFFF, 20));
+                Theme.border());
         float segmentWidth = (FILTER_WIDTH - 4.0F) / 2.0F;
         float segmentHeight = FILTER_HEIGHT - 4.0F;
         String[] labels = {"All", "On"};
@@ -788,7 +824,7 @@ public final class ClickGuiScreen extends Screen {
             }
             int textColor;
             if (active) {
-                textColor = isLightColor(Theme.primary()) ? SWITCH_TEXT_DARK : 0xFFFFFFFF;
+                textColor = Theme.accentTextColor();
             } else {
                 textColor = hover ? ColorUtils.rgba(0xD6D6DE, 250) : TEXT_MUTED;
             }
@@ -807,13 +843,13 @@ public final class ClickGuiScreen extends Screen {
         float hoverAmount = hoverAmount(module, hover);
         float easedHover = hoverAmount * hoverAmount * (3.0F - 2.0F * hoverAmount);
 
-        // Plate: #16161B at ~85% opacity, lifting slightly on hover.
+        // Plate: frosted-glass card fill with a hint of the theme hue, lifting on hover.
         RenderUtils.roundedRect(context, x, y, card.width, card.height, CARD_RADIUS,
-                ColorUtils.lerp(CARD_FILL, CARD_FILL_HOVER, easedHover));
-        // Outline: #282830 at rest, brightening smoothly towards the theme accent on hover.
+                ColorUtils.lerp(Theme.cardBg(), Theme.cardHoverBg(), easedHover));
+        // Outline: subtle theme border at rest, brightening towards the accent on hover.
         RenderUtils.roundedBorderGradient(context, x, y, card.width, card.height, CARD_RADIUS,
-                1.0F, ColorUtils.lerp(CARD_BORDER, Theme.left(195), easedHover),
-                ColorUtils.lerp(CARD_BORDER, Theme.right(195), easedHover));
+                1.0F, ColorUtils.lerp(Theme.border(), Theme.left(205), easedHover),
+                ColorUtils.lerp(Theme.border(), Theme.right(205), easedHover));
 
         float textX = geometry.textX();
         float textRight = geometry.textRight();
@@ -922,8 +958,10 @@ public final class ClickGuiScreen extends Screen {
         // Small soft shadow under the knob so it reads as a physical slider.
         RenderUtils.roundedRect(context, knobX, knobY + 0.6F, knob, knob, radius - 2.0F,
                 ColorUtils.rgba(0x000000, Math.round(45.0F * (1.0F - eased * 0.5F))));
+        // On-state knob uses the high-contrast accent text colour (dark on bright accents,
+        // white on darker ones), so the switch stays readable in every theme.
         RenderUtils.roundedRect(context, knobX, knobY, knob, knob, radius - 2.0F,
-                ColorUtils.lerp(SWITCH_KNOB_OFF, SWITCH_KNOB_ON, eased));
+                ColorUtils.lerp(SWITCH_KNOB_OFF, Theme.textColorFor(Theme.primary()), eased));
         RenderUtils.roundedRect(context, knobX + knob * 0.27F, knobY + knob * 0.18F,
                 knob * 0.46F, knob * 0.28F, knob * 0.14F,
                 ColorUtils.rgba(0xFFFFFF, Math.round(26.0F + 64.0F * eased)));
@@ -1017,13 +1055,14 @@ public final class ClickGuiScreen extends Screen {
         float y = row.y - scroll;
         float width = row.width;
         boolean hover = isInside(mouseX, mouseY, x, y, width, row.height);
-        if (hover) {
+        if (hover && row.kind != RowKind.SWATCHES && row.kind != RowKind.REFRESH) {
             RenderUtils.roundedRect(context, x, y, width, row.height, 8.0F,
                     ColorUtils.rgba(0xFFFFFF, 7));
         }
 
         switch (row.kind) {
-            case PRESETS -> renderPresets(context, textRenderer, row, x, y, mouseX, mouseY);
+            case SWATCHES -> renderSwatches(context, textRenderer, row, x, y, mouseX, mouseY);
+            case REFRESH -> renderRefreshButton(context, textRenderer, row, x, y, mouseX, mouseY);
             case KEYBIND -> {
                 RenderUtils.text(context, textRenderer, "Keybind", x + 10.0F, y + 9.0F,
                         ColorUtils.rgba(0xD6D6DE, 245), false);
@@ -1388,72 +1427,156 @@ public final class ClickGuiScreen extends Screen {
     }
 
     /**
-     * The Theme module's preset picker: one swatch per built-in palette plus the saved Custom
-     * palette, with the live gradient ramp underneath. Selecting a chip writes the preset and
-     * its colours at once.
+     * The Theme module's visual swatch grid: one card per built-in preset plus the live
+     * Custom card. Every card shows a miniature rounded preview of that theme's wallpaper with
+     * its dark glass tint, the preset name, its primary/secondary colour dots and a 1.0f
+     * accent border that lights up while the card is selected.
      */
-    private void renderPresets(DrawContext context, TextRenderer textRenderer, Row row,
-                               float x, float y, int mouseX, int mouseY) {
+    private void renderSwatches(DrawContext context, TextRenderer textRenderer, Row row,
+                                float x, float y, int mouseX, int mouseY) {
         if (!(this.selected instanceof ThemeModule theme)) {
             return;
         }
-        RenderUtils.text(context, textRenderer, "Presets", x + 10.0F, y + 2.0F,
-                ColorUtils.rgba(0xD6D6DE, 245), false);
+        RenderUtils.spacedText(context, textRenderer, "THEME PRESETS", x + 10.0F, y + 3.0F, 1,
+                TEXT_MUTED, false);
 
         int activeIndex = theme.presetSetting().getIndex();
-        int columns = presetColumns(row.width);
-        float chipWidth = presetChipWidth(row.width);
-        float chipHeight = PRESET_CHIP_HEIGHT;
+        int columns = swatchColumns(row.width);
+        float cardWidth = swatchCardWidth(row.width);
         ThemeModule.Preset[] presets = ThemeModule.Preset.values();
-        // One chip per built-in palette plus the saved Custom palette, so the player can always
-        // jump back to the exact colours they picked without retyping them.
         for (int index = 0; index < ThemeModule.PRESET_COUNT; index++) {
             boolean custom = index == ThemeModule.CUSTOM_INDEX;
-            int chipPrimary = custom ? theme.customPrimaryColor() : presets[index].getPrimary();
-            int chipSecondary = custom ? theme.customSecondaryColor() : presets[index].getSecondary();
-            String label = custom ? "Custom" : presets[index].getDisplayName();
+            ThemeModule.Preset preset = custom ? null : presets[index];
+            String wallpaperKey = custom ? theme.wallpaperKey() : preset.getWallpaper();
+            int primary = custom ? theme.primaryColor() : preset.getPrimary();
+            int secondary = custom ? theme.secondaryColor() : preset.getSecondary();
+            int tint = custom ? theme.windowTintColor() : preset.getWindowTint();
+            String label = custom ? "Custom" : preset.getDisplayName();
             int column = index % columns;
             int line = index / columns;
-            float chipX = x + PRESET_PAD_X + column * (chipWidth + PRESET_CHIP_GAP);
-            float chipY = y + PRESET_ROW_TOP + line * (chipHeight + PRESET_CHIP_GAP);
+            float cardX = x + column * (cardWidth + SWATCH_CARD_GAP);
+            float cardY = y + SWATCH_TOP_PAD + line * (SWATCH_CARD_HEIGHT + SWATCH_CARD_GAP);
             boolean active = index == activeIndex;
-            boolean hover = isInside(mouseX, mouseY, chipX, chipY, chipWidth, chipHeight);
+            boolean hover = isInside(mouseX, mouseY, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT);
+            float pulse = swatchPulse(index);
 
-            RenderUtils.roundedRect(context, chipX, chipY, chipWidth, chipHeight, 8.0F,
-                    active ? ColorUtils.rgba(chipPrimary, 30)
-                            : ColorUtils.rgba(0xFFFFFF, hover ? 13 : 7));
-            RenderUtils.roundedBorder(context, chipX, chipY, chipWidth, chipHeight, 8.0F, 1.0F,
-                    active ? Theme.primary(165)
-                            : ColorUtils.rgba(0xFFFFFF, hover ? 32 : 16));
-            RenderUtils.roundedHorizontalGradient(context, chipX + 7.0F, chipY + 7.0F, 10.0F, 10.0F,
-                    3.0F, chipPrimary, chipSecondary);
+            // Card plate: frosted dark glass, lifted on hover.
+            RenderUtils.roundedRect(context, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT,
+                    SWATCH_CARD_RADIUS, hover ? Theme.cardHoverBg() : Theme.cardBg());
+
+            // Miniature rounded preview of the real wallpaper, masked to the preview radius.
+            float previewX = cardX + SWATCH_PREVIEW_INSET;
+            float previewY = cardY + SWATCH_PREVIEW_INSET;
+            float previewWidth = cardWidth - SWATCH_PREVIEW_INSET * 2.0F;
+            float previewHeight = SWATCH_PREVIEW_HEIGHT;
+            ThemeTextureManager.drawPreviewWallpaper(context, wallpaperKey, previewX, previewY,
+                    previewWidth, previewHeight, SWATCH_PREVIEW_RADIUS, 255);
+            // The theme's own window tint as a dark glass veil inside the preview.
+            RenderUtils.roundedRect(context, previewX, previewY, previewWidth, previewHeight,
+                    SWATCH_PREVIEW_RADIUS, ColorUtils.scaleAlpha(tint, hover ? 0.40F : 0.50F));
+            RenderUtils.roundedBorder(context, previewX, previewY, previewWidth, previewHeight,
+                    SWATCH_PREVIEW_RADIUS, 1.0F, ColorUtils.rgba(0xFFFFFF, active ? 46 : 26));
+
+            // Preset name on the left, two small circular colour dots on the right.
+            float nameY = previewY + previewHeight + 7.0F;
             RenderUtils.text(context, textRenderer,
-                    RenderUtils.fit(textRenderer, label, chipWidth - 30.0F),
-                    chipX + 23.0F, chipY + 8.0F,
-                    active ? 0xFFF7F7FA : ColorUtils.rgba(0xA6A6B2, 245), active);
-        }
+                    RenderUtils.fit(textRenderer, label, previewWidth - 24.0F),
+                    previewX, nameY,
+                    active ? 0xFFFFFFFF : hover ? 0xFFE2E2EA : 0xFFB4B4C0, active);
+            float dotY = nameY + 4.0F;
+            float secondaryX = cardX + cardWidth - SWATCH_PREVIEW_INSET - 4.0F;
+            float primaryX = secondaryX - 9.5F;
+            RenderUtils.circle(context, primaryX, dotY, 4.0F, ColorUtils.rgba(0x000000, 160));
+            RenderUtils.circle(context, primaryX, dotY, 3.2F, primary);
+            RenderUtils.circle(context, secondaryX, dotY, 4.0F, ColorUtils.rgba(0x000000, 160));
+            RenderUtils.circle(context, secondaryX, dotY, 3.2F, secondary);
 
-        RenderUtils.roundedHorizontalGradient(context, x + PRESET_PAD_X, y + row.height - 9.0F,
-                row.width - PRESET_PAD_X * 2.0F, 2.5F, 1.25F, Theme.left(170), Theme.right(170));
+            // 1.0f accent border: highlighted when selected, brightening on hover.
+            if (active) {
+                RenderUtils.glow(context, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT,
+                        SWATCH_CARD_RADIUS, Theme.glow(Math.round(46.0F + 74.0F * pulse)), 3,
+                        5.0F + 4.0F * pulse);
+                RenderUtils.roundedBorderGradient(context, cardX, cardY, cardWidth,
+                        SWATCH_CARD_HEIGHT, SWATCH_CARD_RADIUS, 1.0F,
+                        Theme.left(Math.round(235.0F + 20.0F * pulse)),
+                        Theme.right(Math.round(235.0F + 20.0F * pulse)));
+            } else if (hover) {
+                RenderUtils.roundedBorderGradient(context, cardX, cardY, cardWidth,
+                        SWATCH_CARD_HEIGHT, SWATCH_CARD_RADIUS, 1.0F,
+                        ColorUtils.lerp(Theme.border(), Theme.left(190), 0.75F),
+                        ColorUtils.lerp(Theme.border(), Theme.right(190), 0.75F));
+            } else {
+                RenderUtils.roundedBorder(context, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT,
+                        SWATCH_CARD_RADIUS, 1.0F, Theme.border());
+            }
+        }
     }
 
-    /** Hit-tests one of the preset chips inside the currently rendered preset row. */
-    private int presetIndexAt(Row row, double mouseX, double mouseY) {
+    /** Click feedback pulse for one swatch card, decaying from 1 to 0. */
+    private float swatchPulse(int index) {
+        Animation animation = this.swatchPulses.computeIfAbsent(index,
+                key -> new Animation(7.0F, 0.0F));
+        return MathHelper.clamp(animation.get(), 0.0F, 1.0F);
+    }
+
+    /** Hit-tests one of the swatch cards inside the currently rendered swatch row. */
+    private int swatchIndexAt(Row row, double mouseX, double mouseY) {
         float x = row.x + this.layerOffset;
         float y = row.y - this.scrollOffset;
-        int columns = presetColumns(row.width);
-        float chipWidth = presetChipWidth(row.width);
-        float chipHeight = PRESET_CHIP_HEIGHT;
+        int columns = swatchColumns(row.width);
+        float cardWidth = swatchCardWidth(row.width);
         for (int index = 0; index < ThemeModule.PRESET_COUNT; index++) {
             int column = index % columns;
             int line = index / columns;
-            float chipX = x + PRESET_PAD_X + column * (chipWidth + PRESET_CHIP_GAP);
-            float chipY = y + PRESET_ROW_TOP + line * (chipHeight + PRESET_CHIP_GAP);
-            if (isInside(mouseX, mouseY, chipX, chipY, chipWidth, chipHeight)) {
+            float cardX = x + column * (cardWidth + SWATCH_CARD_GAP);
+            float cardY = y + SWATCH_TOP_PAD + line * (SWATCH_CARD_HEIGHT + SWATCH_CARD_GAP);
+            if (isInside(mouseX, mouseY, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT)) {
                 return index;
             }
         }
         return -1;
+    }
+
+    /** "Refresh Custom Wallpapers" pill button with a short success readout after a click. */
+    private void renderRefreshButton(DrawContext context, TextRenderer textRenderer, Row row,
+                                     float x, float y, int mouseX, int mouseY) {
+        float buttonX = x + 10.0F;
+        float buttonY = y + 2.0F;
+        float buttonWidth = row.width - 20.0F;
+        float buttonHeight = row.height - 4.0F;
+        boolean hover = isInside(mouseX, mouseY, buttonX, buttonY, buttonWidth, buttonHeight);
+        RenderUtils.roundedRect(context, buttonX, buttonY, buttonWidth, buttonHeight, 8.0F,
+                hover ? Theme.cardHoverBg() : Theme.cardBg());
+        RenderUtils.roundedBorder(context, buttonX, buttonY, buttonWidth, buttonHeight, 8.0F,
+                1.0F, hover ? Theme.accentBorder(190) : Theme.border());
+
+        float textY = buttonY + (buttonHeight - 8.0F) / 2.0F;
+        long elapsed = Util.getMeasuringTimeMs() - this.refreshFlashAt;
+        boolean flash = this.refreshFlashAt > 0L && elapsed >= 0L && elapsed < 2200L;
+        int count = ThemeTextureManager.customCount();
+        String status;
+        int statusColor;
+        if (flash) {
+            float fade = 1.0F - MathHelper.clamp((elapsed - 1500.0F) / 700.0F, 0.0F, 1.0F);
+            status = count == 1 ? "Refreshed - 1 found" : "Refreshed - " + count + " found";
+            statusColor = Theme.withAlpha(Theme.primary(), Math.round(240.0F * fade));
+        } else {
+            status = count == 1 ? "1 custom wallpaper" : count + " custom wallpapers";
+            statusColor = hover ? Theme.primary(220) : TEXT_MUTED;
+        }
+        // Only show the right-hand readout when the title still has comfortable room, so
+        // the two labels can never overlap on a narrow or highly scaled window.
+        float statusWidth = textRenderer.getWidth(status);
+        float titleRoom = buttonWidth - 20.0F - statusWidth - 8.0F;
+        boolean showStatus = titleRoom >= 76.0F;
+        String title = RenderUtils.fit(textRenderer, "Refresh Custom Wallpapers",
+                showStatus ? titleRoom : buttonWidth - 20.0F);
+        RenderUtils.text(context, textRenderer, title, buttonX + 10.0F, textY,
+                hover ? 0xFFFFFFFF : 0xFFD6D6DE, false);
+        if (showStatus) {
+            RenderUtils.text(context, textRenderer, status,
+                    buttonX + buttonWidth - 10.0F - statusWidth, textY, statusColor, false);
+        }
     }
 
     private void renderFooter(DrawContext context, TextRenderer textRenderer) {
@@ -1584,6 +1707,10 @@ public final class ClickGuiScreen extends Screen {
         this.scrollOffset = 0.0F;
         this.layer.snapTo(0.0F);
         this.layer.setTarget(1.0F);
+        if (module instanceof ThemeModule theme) {
+            // Re-scan config/nova-premium/themes/ every time the Theme page is opened.
+            theme.refreshWallpapers();
+        }
     }
 
     private void closeSettings() {
@@ -1598,10 +1725,21 @@ public final class ClickGuiScreen extends Screen {
     private void handleRowClick(Row row, double mouseX, double mouseY, int button, float offset) {
         float baseX = row.x + offset;
         switch (row.kind) {
-            case PRESETS -> {
-                int index = presetIndexAt(row, mouseX, mouseY);
+            case SWATCHES -> {
+                int index = swatchIndexAt(row, mouseX, mouseY);
                 if (index >= 0 && this.selected instanceof ThemeModule theme) {
                     theme.selectPreset(index);
+                    // Smooth click feedback: the selected card flashes a glow ring that decays.
+                    Animation pulse = this.swatchPulses.computeIfAbsent(index,
+                            key -> new Animation(7.0F, 0.0F));
+                    pulse.snapTo(1.0F);
+                    pulse.setTarget(0.0F);
+                }
+            }
+            case REFRESH -> {
+                if (this.selected instanceof ThemeModule theme) {
+                    theme.refreshWallpapers();
+                    this.refreshFlashAt = Util.getMeasuringTimeMs();
                 }
             }
             case KEYBIND -> {
@@ -1864,20 +2002,12 @@ public final class ClickGuiScreen extends Screen {
                                   float hueX, float alphaX) {
     }
 
-    private enum RowKind { PRESETS, KEYBIND, TEXT, BOOLEAN, MODE, SLIDER, COLOR }
+    private enum RowKind { SWATCHES, REFRESH, KEYBIND, TEXT, BOOLEAN, MODE, SLIDER, COLOR }
 
     private record Row(RowKind kind, Setting setting, float x, float y, float width, float height) {
     }
 
     private static boolean isInside(double mouseX, double mouseY, float x, float y, float width, float height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-    }
-
-    /** Relative luminance test so accent-filled controls always keep readable text. */
-    private static boolean isLightColor(int color) {
-        int red = color >>> 16 & 0xFF;
-        int green = color >>> 8 & 0xFF;
-        int blue = color & 0xFF;
-        return red * 299 + green * 587 + blue * 114 >= 148 * 1000;
     }
 }

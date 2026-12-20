@@ -68,9 +68,9 @@ public abstract class ScreenBrandingMixin {
         }
 
         RenderUtils.roundedRect(context, x, y, plateWidth, PLATE_HEIGHT, 6.0F,
-                ColorUtils.rgba(0x0A0D13, 225));
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.94F));
         RenderUtils.roundedBorder(context, x, y, plateWidth, PLATE_HEIGHT, 6.0F, 1.0F,
-                Theme.primary(60));
+                Theme.accentBorder(82));
 
         Logo.draw(context, x + 7.0F, y + MathHelper.floor((PLATE_HEIGHT - LOGO_HEIGHT) / 2.0F),
                 LOGO_HEIGHT, 1.0F, false);
@@ -79,6 +79,6 @@ public abstract class ScreenBrandingMixin {
         float labelX = x + 7.0F + logoWidth + 5.0F;
         RenderUtils.text(context, textRenderer, label, labelX, textY, 0xFFF2FBFF, false);
         RenderUtils.text(context, textRenderer, version, labelX + labelWidth + 5.0F, textY,
-                Theme.primary(150), false);
+                Theme.primary(175), false);
     }
 }

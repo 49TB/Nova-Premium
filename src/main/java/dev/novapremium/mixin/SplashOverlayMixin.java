@@ -81,7 +81,7 @@ public abstract class SplashOverlayMixin {
         // Ambient cyan bloom behind the mark, pulsing gently.
         RenderUtils.glow(context, centerX - logoWidth * 0.7F, logoTop - 18.0F,
                 logoWidth * 1.4F, logoHeight + 36.0F, logoHeight * 0.4F,
-                ColorUtils.scaleAlpha(Theme.primary(Math.round(22.0F + 14.0F * pulse)), fade),
+                ColorUtils.scaleAlpha(Theme.glow(Math.round(24.0F + 16.0F * pulse)), fade),
                 9, logoHeight * 0.3F);
 
         Logo.drawCentered(context, centerX, logoTop, logoHeight, fade, true);
@@ -109,12 +109,12 @@ public abstract class SplashOverlayMixin {
         float progressValue = MathHelper.clamp(this.novaDisplayedProgress, 0.0F, 1.0F);
 
         RenderUtils.glow(context, barX, barY, barWidth, barHeight, 3.0F,
-                ColorUtils.scaleAlpha(Theme.primary(Math.round(24.0F + 18.0F * pulse)), fade),
+                ColorUtils.scaleAlpha(Theme.glow(Math.round(28.0F + 20.0F * pulse)), fade),
                 5, 8.0F);
         RenderUtils.roundedRect(context, barX, barY, barWidth, barHeight, 3.0F,
-                ColorUtils.scaleAlpha(ColorUtils.rgba(0x0E1219, 255), fade));
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), fade));
         RenderUtils.roundedBorder(context, barX, barY, barWidth, barHeight, 3.0F, 1.0F,
-                ColorUtils.scaleAlpha(0x33FFFFFF, fade));
+                ColorUtils.scaleAlpha(Theme.border(), fade));
 
         float innerX = barX + 1.0F;
         float innerY = barY + 1.0F;
@@ -138,7 +138,7 @@ public abstract class SplashOverlayMixin {
 
             // Bright leading head.
             RenderUtils.glow(context, innerX + fillWidth - 3.0F, innerY - 2.0F, 6.0F, innerHeight + 4.0F, 3.0F,
-                    ColorUtils.scaleAlpha(Theme.primary(Math.round(120.0F * pulse)), fade),
+                    ColorUtils.scaleAlpha(Theme.glow(Math.round(120.0F * pulse)), fade),
                     3, 4.0F);
             RenderUtils.roundedRect(context, innerX + fillWidth - 1.5F, innerY - 1.0F, 1.5F, innerHeight + 2.0F,
                     0.75F, ColorUtils.scaleAlpha(0xFFFFFFFF, fade));

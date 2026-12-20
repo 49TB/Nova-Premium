@@ -8,7 +8,7 @@ import java.util.List;
 
 /** A settings entry that cycles through a fixed list of named modes. */
 public final class ModeSetting extends Setting {
-    private final List<String> modes;
+    private List<String> modes;
     private final int defaultValue;
     private int index;
     /** True once a valid mode name was restored from a config file. */
@@ -36,6 +36,28 @@ public final class ModeSetting extends Setting {
 
     public List<String> getModes() {
         return this.modes;
+    }
+
+    /**
+     * Replaces the mode list for pickers whose options come from disk or from another
+     * dynamic source (such as the wallpaper selector). The current value is kept when it is
+     * still present; otherwise {@code preferred} is used, then the old value's replacement,
+     * then the default. The index is clamped so the setting can never point out of range.
+     */
+    public void setModes(List<String> newModes, String preferred) {
+        if (newModes == null || newModes.isEmpty()) {
+            return;
+        }
+        String previous = this.modes.get(Math.floorMod(this.index, this.modes.size()));
+        this.modes = List.copyOf(newModes);
+        int next = preferred == null ? -1 : this.modes.indexOf(preferred);
+        if (next < 0) {
+            next = this.modes.indexOf(previous);
+        }
+        if (next < 0) {
+            next = Math.floorMod(this.defaultValue, this.modes.size());
+        }
+        this.index = next;
     }
 
     /**

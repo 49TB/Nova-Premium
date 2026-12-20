@@ -6,6 +6,7 @@ import dev.novapremium.hud.HudLayout;
 import dev.novapremium.module.ModuleManager;
 import dev.novapremium.module.modules.ClickGuiModule;
 import dev.novapremium.util.KeyNames;
+import dev.novapremium.util.ThemeTextureManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -31,6 +32,9 @@ public final class NovaPremiumClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         instance = this;
+        // Prepare the wallpaper folder and wallpaper list before the module settings and the
+        // saved config ask for the theme's wallpaper selector.
+        ThemeTextureManager.init();
         this.moduleManager = new ModuleManager();
         // Restore saved modules, settings, keybinds and HUD positions right after the
         // registry (with all defaults) exists.

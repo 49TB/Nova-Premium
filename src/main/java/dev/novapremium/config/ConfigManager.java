@@ -5,11 +5,13 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import dev.novapremium.NovaPremiumClient;
 import dev.novapremium.hud.HudLayout;
 import dev.novapremium.hud.HudModule;
 import dev.novapremium.module.Module;
 import dev.novapremium.module.ModuleManager;
+import dev.novapremium.module.modules.ThemeModule;
 import dev.novapremium.module.modules.WatermarkModule;
 import dev.novapremium.module.setting.Setting;
 import dev.novapremium.util.KeyNames;
@@ -32,7 +34,7 @@ import java.nio.file.Path;
  * fall back to their declared defaults instead of crashing.
  */
 public final class ConfigManager {
-    private static final int FORMAT_VERSION = 3;
+    private static final int FORMAT_VERSION = 4;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private static ModuleManager modules;
@@ -190,6 +192,11 @@ public final class ConfigManager {
             return;
         }
         JsonObject settings = element.getAsJsonObject();
+        if (module instanceof ThemeModule) {
+            // Older configs stored the theme as Primary/Secondary/Gradient and used the old
+            // preset names. Rewrite those keys in memory so the current settings load them.
+            migrateThemeSettings(settings);
+        }
         for (Setting setting : module.getSettings()) {
             JsonElement value = settings.get(setting.getName());
             if (value == null) {
@@ -202,6 +209,48 @@ public final class ConfigManager {
                         setting.getName(), module.getName());
             }
         }
+    }
+
+    /**
+     * Maps the pre-wallpaper theme keys onto the current Theme settings: {@code Primary} and
+     * {@code Secondary} become {@code Primary Color} and {@code Secondary Color}, the old
+     * {@code Gradient} switch becomes an {@code Accent Flow} mode, and the retired preset
+     * names are translated to their new equivalents.
+     */
+    private static void migrateThemeSettings(JsonObject settings) {
+        copyIfMissing(settings, "Primary", "Primary Color");
+        copyIfMissing(settings, "Secondary", "Secondary Color");
+        if (!settings.has("Accent Flow") && settings.has("Gradient")) {
+            JsonElement gradient = settings.get("Gradient");
+            boolean on = gradient != null && gradient.isJsonPrimitive()
+                    && gradient.getAsJsonPrimitive().isBoolean() && gradient.getAsBoolean();
+            settings.add("Accent Flow", new JsonPrimitive(on ? "Gradient" : "Static"));
+        }
+        JsonElement preset = settings.get("Preset");
+        if (preset != null && preset.isJsonPrimitive() && preset.getAsJsonPrimitive().isString()) {
+            String legacy = preset.getAsString();
+            String mapped = mapLegacyPreset(legacy);
+            if (!mapped.equals(legacy)) {
+                settings.add("Preset", new JsonPrimitive(mapped));
+            }
+        }
+    }
+
+    private static void copyIfMissing(JsonObject settings, String from, String to) {
+        if (!settings.has(to) && settings.has(from)) {
+            settings.add(to, settings.get(from));
+        }
+    }
+
+    private static String mapLegacyPreset(String name) {
+        return switch (name) {
+            case "Cyber Cyan" -> "Cyber Carbon";
+            case "Midnight Purple" -> "Amethyst Void";
+            case "Crimson Red" -> "Crimson Eclipse";
+            case "Emerald" -> "Emerald Venom";
+            case "Monochrome" -> "Phantom Noir";
+            default -> name;
+        };
     }
 
     private static void applyEnabled(Module module, JsonObject entry) {

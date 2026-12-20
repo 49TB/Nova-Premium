@@ -6,6 +6,7 @@ import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.module.setting.ColorSetting;
 import dev.novapremium.module.setting.TextSetting;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.Theme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
@@ -45,7 +46,7 @@ public abstract class HudModule extends Module {
         super(name, category, description, enabledByDefault);
         // Registered in this order so the settings list keeps its established layout.
         this.showBackground = addSetting(new BooleanSetting("Background", backgroundEnabledByDefault));
-        this.backgroundColor = addSetting(new ColorSetting("BG Color", 0xC00A0A0F));
+        this.backgroundColor = addSetting(new ColorSetting("BG Color", 0xC00B0C10));
         this.textColor = addSetting(new ColorSetting("Text Color", 0xFFF2FBFF));
         this.showLabel = addSetting(new BooleanSetting("Label", false));
         this.labelText = addSetting(new TextSetting("Label Text", ""));
@@ -101,8 +102,9 @@ public abstract class HudModule extends Module {
         TextRenderer textRenderer = mc.textRenderer;
         if (this.showBackground.getValue()) {
             RenderUtils.roundedRect(context, x, y, getWidth(), getHeight(), 3.5F, getPanelColor());
+            // Hairline border tinted by the active theme accent so HUD plates follow the theme.
             RenderUtils.roundedBorder(context, x, y, getWidth(), getHeight(), 3.5F, 1.0F,
-                    dev.novapremium.util.ColorUtils.rgba(0xFFFFFF, 12));
+                    Theme.withAlpha(Theme.primary(), 36));
         }
 
         int contentY = y + PADDING;

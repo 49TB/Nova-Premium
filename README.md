@@ -91,29 +91,64 @@ A centered, soft-rounded modern PvP window, painted exclusively through `SdfRend
 
 ### Theme (`Nova Gold` default)
 
-`ThemeModule` owns a `Preset` mode, two `ColorSetting`s and a `Gradient` boolean, so the
-normal settings panel and the JSON config persist it without a parallel storage system. It
-is always active and kept out of the HUD ArrayList; `Theme` is a pure read side used by every
-render surface and never mutates a setting during a frame. Gradient mode is expressed as a
-left/right colour pair: rendering code passes the pair to a gradient primitive, and the
-helper returns the same primary colour twice when the toggle is off.
+The client ships a full wallpaper and frosted-glass theme system. `ThemeModule` is always
+active and kept out of the HUD ArrayList; `Theme` is the pure read side used by every render
+surface (ClickGUI, main menu, startup screen, HUD editor, HUD plates and corner branding).
+Every built-in preset bundles a procedural HD wallpaper, primary and secondary accents and a
+theme-tinted dark glass veil:
 
-Presets, in the order shown in the settings view:
+| Preset | Wallpaper | Primary | Secondary | Window Tint |
+| --- | --- | --- | --- | --- |
+| **Nova Gold** (default) | `obsidian_gold` | `#FFE5B84B` | `#FFC69320` | `#B80D0C0A` |
+| Crimson Eclipse | `crimson_smoke` | `#FFFF3B5C` | `#FFB81D3A` | `#BA11090B` |
+| Arctic Zero | `arctic_frost` | `#FF38BDF8` | `#FF0284C7` | `#B8080D14` |
+| Amethyst Void | `amethyst_nebula` | `#FFA855F7` | `#FF6D28D9` | `#B80D0914` |
+| Emerald Venom | `emerald_aurora` | `#FF10B981` | `#FF047857` | `#B808100C` |
+| Cyber Carbon | `cyber_carbon` | `#FF22D3EE` | `#FF0EA5E9` | `#B5090D10` |
+| Sakura Dusk | `sakura_dusk` | `#FFF472B6` | `#FFDB2777` | `#B8120A0F` |
+| Phantom Noir | `pure_matte` | `#FFF4F4F5` | `#FF71717A` | `#D809090B` |
+| Custom | current wallpaper | current primary | current secondary | current tint |
 
-| Preset | Primary | Secondary |
-| --- | --- | --- |
-| **Nova Gold** (default) | `#FFE5B84B` | `#FFC69320` |
-| Cyber Cyan | `#FF22D3EE` | `#FF0EA5E9` |
-| Midnight Purple | `#FFA78BFA` | `#FF7C3AED` |
-| Crimson Red | `#FFFF4D6D` | `#FFC2185B` |
-| Emerald | `#FF34D399` | `#FF0E9F6E` |
-| Monochrome | `#FFF1F5F9` | `#FF94A3B8` |
-| Custom | saved custom palette | saved custom palette |
+The eight built-in wallpapers (`util/WallpaperGenerator.java`) are 1024×640 procedural
+images generated once in memory at startup on a background warm-up thread: nero-portoro
+obsidian with metallic gold veins, crimson smoke, arctic aurora frost, amethyst nebula,
+emerald aurora, diagonal woven carbon fibre, sakura dusk and a pure matte studio vignette.
+Custom wallpapers are ordinary `.png` / `.jpg` / `.jpeg` files placed in
+`config/nova-premium/themes/` (created on first start). The folder is scanned at startup,
+whenever the Theme settings page opens and whenever **Refresh Custom Wallpapers** is clicked,
+so new images become selectable without restarting.
 
-Selecting a preset writes both channels through a setting observer; manually editing a
-channel flips the preset selector to `Custom` immediately, without a synchronous config
-write, so the next frame cannot clobber the edit. The custom alpha channel is authoritative:
-every translucent accent scales by it instead of replacing it.
+`ThemeTextureManager` registers every wallpaper and rounded preview as a
+`NativeImageBackedTexture` with a `GlSampler` using `FilterMode.LINEAR` for minification and
+magnification. To clip wallpapers to the 15px rounded ClickGUI silhouette without any square
+corner bleed, the active wallpaper is aspect-filled into an off-screen 2x image and
+alpha-masked by the exact rounded-box signed distance field before it is uploaded; the GPU
+then scales that masked texture down with linear filtering.
+
+Theme settings, in ClickGUI order:
+
+- **Visual swatch grid** — nine cards (the eight presets plus Custom). Each card shows a
+  miniature rounded preview of the preset's real wallpaper with its dark glass tint, a 1.0f
+  accent border (highlighted with a soft glow pulse when selected), the preset name and the
+  primary/secondary colour dots. Clicking a card applies wallpaper, colours and tint at once
+  and saves the config.
+- **Wallpaper** — cycles through the built-in wallpapers plus every custom file found.
+- **Refresh Custom Wallpapers** — rescans `config/nova-premium/themes/` and reports how many
+  custom wallpapers were found.
+- **Wallpaper Opacity** — 0%–100% (default 85%), how strongly the wallpaper shows through.
+- **Glass Blur / Dim** — 0%–100% (default 55%), depth of the dark glass veil over the image.
+- **Accent Flow** — `Static`, `Gradient`, `Breathing` (sine brightness pulse) or
+  `Liquid Shift` (primary and secondary slide through each other over time).
+- **Primary Color** / **Secondary Color** — four-channel RGBA pickers.
+
+Editing either colour or picking a wallpaper that does not belong to the active preset
+switches the selector to `Custom` automatically. `Theme` exposes the complete token set:
+`primary()`, `secondary()` (live animated), `windowTint()`, `cardBg()`, `cardHoverBg()`,
+`sidebarBg()`, `border()`, `accentBorder()`, `glow()` and `accentTextColor()` (dark
+`#0D0D10` on bright accents such as Nova Gold and Phantom Noir, white `#FFFFFF` on darker
+accents such as Crimson Eclipse and Amethyst Void). The custom alpha channel is authoritative:
+every translucent accent scales by it instead of replacing it. Legacy configs that stored
+`Primary`, `Secondary`, `Gradient` or the old preset names are migrated when they are read.
 
 ## Multiplayer featured server
 
@@ -159,10 +194,13 @@ horizontal gradient needs no second pipeline: the same draw covers gradient fill
 borders (used by the themed panel rim, cards and search field) and gradient toggle tracks.
 Scissor state is mirrored from `DrawContext.enableScissor` / `disableScissor` by
 `DrawContextMixin` and forwarded as the `ScreenRect` scissor area, so SDF geometry is clipped
-exactly like vanilla geometry, including nested and disjoint scissors. The marble veins
-(`util/MarbleVeins.java`) reuse the same `SdfRenderer` quad: each vein segment is a rotated,
-round-capped capsule drawn inside a scissor of the modal rectangle and kept geometrically
-inset from the rounded corners.
+exactly like vanilla geometry, including nested and disjoint scissors. Wallpapers are not
+clipped with a scissor: `ThemeTextureManager` pre-masks each aspect-filled wallpaper with the
+rounded-box SDF at 2x resolution (one-pixel analytic feather) before uploading it as a
+linear-filtered texture, so the wallpaper texture itself carries transparent rounded corners
+and can never bleed outside the modal silhouette. The sidebar and the content layers are
+separated by a scissor at the divider, and swatch previews reuse the same masked-texture
+path with the preview radius.
 
 Outside those screens (the splash overlay, the in-game HUD and every menu surface other
 than the title screen and ClickGUI), `RenderUtils` keeps its CPU coverage rasteriser: each
@@ -259,7 +297,7 @@ Theme module is stored like any other module:
 
 ```json
 {
-  "format": 3,
+  "format": 4,
   "modules": {
     "Zoom": { "enabled": true, "keybind": 90, "settings": { "Magnification": 4.0 } },
     "Theme": {
@@ -267,9 +305,13 @@ Theme module is stored like any other module:
       "keybind": -1,
       "settings": {
         "Preset": "Nova Gold",
-        "Primary": "#FFE5B84B",
-        "Secondary": "#FFC69320",
-        "Gradient": true
+        "Wallpaper": "Obsidian Gold",
+        "Wallpaper Opacity": 0.85,
+        "Glass Blur / Dim": 0.55,
+        "Accent Flow": "Gradient",
+        "Primary Color": "#FFE5B84B",
+        "Secondary Color": "#FFC69320",
+        "Window Tint": "#B80D0C0A"
       }
     }
   },
@@ -284,8 +326,10 @@ Writes happen on toggles, setting changes, keybinds, HUD drags and GUI teardown,
 drags coalesced to one write per tick. `ClientLifecycleEvents.CLIENT_STOPPING` adds a final
 save. Missing values keep their defaults and invalid entries are logged and skipped
 individually, so old or hand-edited files can never crash the client. A saved preset restores
-its palette; a saved `Custom` preset restores the saved channels untouched. The old `panels`
-section from the previous multi-column GUI is ignored.
+its wallpaper, palette and tint; a saved `Custom` preset restores the saved wallpaper,
+channels and tint untouched. Configs from format 3 and older (`Primary`, `Secondary`,
+`Gradient` and the retired preset names) are migrated when they are read, and the old
+`panels` section from the previous multi-column GUI is ignored.
 
 ## Not implemented in this revision
 
@@ -342,13 +386,14 @@ src/main/java/dev/novapremium/
   config/ConfigManager.java      nova-premium.json persistence
   hud/HudModule.java             draggable HUD base (background, label, colours)
   hud/HudLayout.java             HUD positions + default placement
-  gui/ClickGuiScreen.java        soft-rounded dark-glass modal, marble veins, cards, filter, settings
+  gui/ClickGuiScreen.java        frosted-glass modal with wallpaper, swatch grid, cards, filter, settings
   gui/HudEditorScreen.java       drag-and-drop HUD editor with snapping
   module/Category.java           sidebar categories incl. Combat / Movement hooks
-  module/modules/ThemeModule.java  Nova Gold default, presets, custom RGBA, gradient mode
-  util/Theme.java                live accent palette shared by every surface
+  module/modules/ThemeModule.java  presets (wallpaper + glass + accents), accent flow, wallpaper sync
+  util/Theme.java                live design tokens (animated accents, glass, glow, accent text)
   util/SdfRenderer.java          GLSL rounded-box SDF pipeline (shaders in assets/novapremium)
-  util/MarbleVeins.java          procedural gold/accent marble veins for the ClickGUI backdrop
+  util/WallpaperGenerator.java   eight procedural 1024x640 HD wallpapers
+  util/ThemeTextureManager.java  linear wallpaper textures, custom PNG/JPG scan, rounded masks
   util/FeaturedServer.java       Maceful ad constants and matching
   mixin/SplashOverlayMixin.java  branded startup screen with eased progress
   mixin/ScreenMixin.java         title backdrop and ClickGUI keybind on the title screen

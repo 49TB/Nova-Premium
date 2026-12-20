@@ -53,9 +53,13 @@ public final class Brand {
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
 
+        // The dark backdrop picks up the active theme's window tint so the main menu and the
+        // splash screen change character together with the ClickGUI.
+        int glass = Theme.windowTint() | 0xFF000000;
+        int top = ColorUtils.lerp(ColorUtils.rgba(0x121823, 255), glass, 0.38F);
+        int bottom = ColorUtils.lerp(ColorUtils.rgba(0x07080C, 255), glass, 0.30F);
         context.fillGradient(0, 0, width, height,
-                ColorUtils.scaleAlpha(ColorUtils.rgba(0x121823, 255), fade),
-                ColorUtils.scaleAlpha(ColorUtils.rgba(0x07080C, 255), fade));
+                ColorUtils.scaleAlpha(top, fade), ColorUtils.scaleAlpha(bottom, fade));
 
         if (grid) {
             int line = ColorUtils.scaleAlpha(ColorUtils.rgba(0xFFFFFF, 8), fade);
@@ -68,9 +72,9 @@ public final class Brand {
         }
 
         RenderUtils.glow(context, width / 2.0F - 220.0F, height * 0.05F, 440.0F, 150.0F, 74.0F,
-                ColorUtils.scaleAlpha(Theme.primary(26), fade), 8, 48.0F);
+                ColorUtils.scaleAlpha(Theme.glow(34), fade), 8, 48.0F);
         RenderUtils.glow(context, width * 0.83F, height * 0.7F, 280.0F, 190.0F, 84.0F,
-                ColorUtils.scaleAlpha(Theme.right(24), fade), 7, 42.0F);
+                ColorUtils.scaleAlpha(Theme.right(30), fade), 7, 42.0F);
 
         // Soft vignette keeps the centre of the screen the brightest area.
         context.fillGradient(0, 0, width, Math.round(height * 0.14F),
@@ -88,9 +92,11 @@ public final class Brand {
         if (fade <= 0.004F) {
             return;
         }
+        int caption = ColorUtils.lerp(ColorUtils.rgba(0x9AA7B8, 200),
+                Theme.withAlpha(Theme.primary(), 220), 0.55F);
         RenderUtils.spacedText(context, textRenderer, TAGLINE,
                 centerX - RenderUtils.spacedWidth(textRenderer, TAGLINE, TAGLINE_SPACING) / 2.0F,
                 y, TAGLINE_SPACING,
-                ColorUtils.scaleAlpha(ColorUtils.rgba(0x9AA7B8, 200), fade), false);
+                ColorUtils.scaleAlpha(caption, fade), false);
     }
 }

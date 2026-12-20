@@ -65,30 +65,32 @@ public abstract class PressableWidgetMixin {
         boolean highlighted = self.isMouseOver(mouseX, mouseY) || self.isFocused();
         boolean enabled = self.active;
 
+        // Dark-glass plates straight from the active theme so the main menu follows every
+        // wallpaper / preset change together with the ClickGUI.
         int fill;
         if (!enabled) {
-            fill = ColorUtils.rgba(0x0B0E15, 150);
+            fill = ColorUtils.scaleAlpha(Theme.cardBg(), 0.72F);
         } else {
-            fill = highlighted ? ColorUtils.rgba(0x16212F, 236) : ColorUtils.rgba(0x0B0E15, 212);
+            fill = highlighted ? Theme.cardHoverBg() : Theme.cardBg();
         }
         RenderUtils.roundedRect(context, x, y, width, height, 4.5F, fill);
         if (enabled && highlighted) {
             RenderUtils.roundedBorderGradient(context, x, y, width, height, 4.5F, 1.0F,
-                    Theme.left(160), Theme.right(160));
+                    Theme.left(180), Theme.right(180));
         } else {
             RenderUtils.roundedBorder(context, x, y, width, height, 4.5F, 1.0F,
-                    ColorUtils.rgba(0xFFFFFF, enabled ? 26 : 14));
+                    enabled ? Theme.border() : ColorUtils.scaleAlpha(Theme.border(), 0.6F));
         }
 
         if (enabled && highlighted) {
             RenderUtils.glow(context, x, y, width, height, 4.5F,
-                    Theme.primary(38), 4, 6.0F);
+                    Theme.glow(46), 4, 6.0F);
             RenderUtils.roundedRect(context, x + 2.0F, y + 4.0F, 2.0F, height - 8.0F, 1.0F,
-                    Theme.primary(225));
+                    Theme.primary(235));
         }
 
         int labelWidth = textRenderer.getWidth(label);
-        int labelColor = !enabled ? 0xFF7C8899 : highlighted ? 0xFFFFFFFF : 0xFFE6F2FF;
+        int labelColor = !enabled ? 0xFF7C8899 : highlighted ? 0xFFFFFFFF : 0xFFE8E8F0;
         context.drawText(textRenderer, label, x + (width - labelWidth) / 2, y + (height - 8) / 2,
                 labelColor, false);
     }

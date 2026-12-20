@@ -3,6 +3,8 @@ package dev.novapremium.mixin;
 import dev.novapremium.gui.ClickGuiScreen;
 import dev.novapremium.util.Brand;
 import dev.novapremium.util.Logo;
+import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -64,6 +66,9 @@ public abstract class TitleScreenMixin {
         float logoTop = logoBottom - logoHeight;
         Logo.drawCentered(context, centerX, logoTop, logoHeight, 1.0F, true);
         Brand.tagline(context, textRenderer, centerX, logoBottom + 7.0F, 1.0F);
+        // Short theme-accent underline that ties the header to the active palette.
+        RenderUtils.roundedHorizontalGradient(context, centerX - 26.0F, logoBottom + 20.0F,
+                52.0F, 2.0F, 1.0F, Theme.left(180), Theme.right(180));
 
         // The bottom-right version plate is now drawn for every screen by
         // ScreenBrandingMixin, so the title screen does not paint a second one here.
