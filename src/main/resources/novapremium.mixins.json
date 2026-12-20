@@ -1,0 +1,37 @@
+{
+  "required": true,
+  "package": "dev.novapremium.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "ChatHudHudMixin",
+    "ChatHudInteractableMixin",
+    "ChatHudMixin",
+    "DrawContextAccessor",
+    "DrawContextMixin",
+    "EntityRendererMixin",
+    "EntryListWidgetMixin",
+    "HandledScreenMixin",
+    "InGameHudMixin",
+    "KeyboardMixin",
+    "LogoDrawerMixin",
+    "MinecraftClientAccessor",
+    "MouseMixin",
+    "MultiplayerScreenMixin",
+    "MultiplayerServerListWidgetMixin",
+    "PlayerEntityRendererMixin",
+    "PlayerListHudMixin",
+    "PressableWidgetMixin",
+    "ScreenBrandingMixin",
+    "ScreenInvoker",
+    "ScreenMixin",
+    "ServerEntryMixin",
+    "ServerListAccessor",
+    "ServerListMixin",
+    "SplashOverlayMixin",
+    "TitleScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

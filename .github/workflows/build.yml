@@ -1,0 +1,73 @@
+name: Build Nova Premium
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & release direct .jar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build with Gradle
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Collect the mod jar (no sources, no zip)
+        id: meta
+        run: |
+          version="$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r\n')"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+          mkdir -p release
+          find build/libs -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} release/ \;
+          ls -la release
+          test -n "$(ls -A release)"
+
+      - name: Publish direct .jar to GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Nova Premium ${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.tag }})
+          body: |
+            Automated Nova Premium build for Minecraft 1.21.11 (Fabric).
+
+            - Built from `${{ github.sha }}` on `${{ github.ref_name }}` with JDK 25
+            - The release asset is the compiled mod `.jar` itself (not a `.zip`)
+            - Mod id: `novapremium` · Requires Fabric Loader 0.20+ and Fabric API, Java 21+
+          files: release/*.jar
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
+          draft: false
+          prerelease: false

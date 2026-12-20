@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "id": "znova",
+  "id": "novapremium",
   "version": "${version}",
-  "name": "zNova",
-  "description": "A futuristic client-side QoL and visual utility mod: an anti-aliased Lunar-style ClickGUI with search, cards, per-module settings and keybinds, a themeable accent system, a drag-and-drop HUD editor with snapping, and 32 performance, visual, skywars, utility and overlay modules. Not a cheat client.",
+  "name": "Nova Premium",
+  "description": "Nova Premium: a clean, modern client-side QoL and visual utility mod for Minecraft 1.21.11. A soft-rounded dark-glass ClickGUI with SDF anti-aliased edges, gold marble veins, search, per-module settings and keybinds, the Nova Gold theme system with presets, a drag-and-drop HUD editor with snapping, and 32 overlay, visual, utility, performance, cosmetics, combat and client modules. Not a cheat client.",
   "authors": [
-    "zNova"
+    "Nova Premium"
   ],
   "contact": {},
   "license": "MIT",
   "environment": "client",
-  "icon": "assets/znova/icon.png",
+  "icon": "assets/novapremium/icon.png",
   "entrypoints": {
     "client": [
-      "dev.znova.ZNovaClient"
+      "dev.novapremium.NovaPremiumClient"
     ]
   },
   "mixins": [
     {
-      "config": "znova.mixins.json",
+      "config": "novapremium.mixins.json",
       "environment": "client"
     }
   ],
