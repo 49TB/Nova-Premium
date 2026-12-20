@@ -1,2 +1,2 @@
-# Nova-PvP
-zNova Client but for modern pvp
+# Nova-Premium
+zNova Client but better
