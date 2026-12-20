@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "znova",
+  "version": "${version}",
+  "name": "zNova",
+  "description": "A futuristic client-side QoL and visual utility mod: an anti-aliased Lunar-style ClickGUI with search, cards, per-module settings and keybinds, a themeable accent system, a drag-and-drop HUD editor with snapping, and 32 performance, visual, skywars, utility and overlay modules. Not a cheat client.",
+  "authors": [
+    "zNova"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "client",
+  "icon": "assets/znova/icon.png",
+  "entrypoints": {
+    "client": [
+      "dev.znova.ZNovaClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "znova.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
