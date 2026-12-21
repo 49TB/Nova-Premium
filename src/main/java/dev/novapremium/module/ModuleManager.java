@@ -8,6 +8,7 @@ import dev.novapremium.module.modules.AutoWalkModule;
 import dev.novapremium.module.modules.BeforeNameIconModule;
 import dev.novapremium.module.modules.BiomeBlendModule;
 import dev.novapremium.module.modules.ClickGuiModule;
+import dev.novapremium.module.modules.CombatIndicatorModule;
 import dev.novapremium.module.modules.CrosshairModule;
 import dev.novapremium.module.modules.GlintSpeedModule;
 import dev.novapremium.module.modules.ShowOwnNametagModule;
@@ -19,6 +20,8 @@ import dev.novapremium.module.modules.FullbrightModule;
 import dev.novapremium.module.modules.GearHighlightModule;
 import dev.novapremium.module.modules.InfoHudModules;
 import dev.novapremium.module.modules.ParticlesModule;
+import dev.novapremium.module.modules.PvpSuppliesModule;
+import dev.novapremium.module.modules.TargetHudModule;
 import dev.novapremium.module.modules.WatermarkModule;
 import dev.novapremium.module.modules.ZoomModule;
 import net.minecraft.client.MinecraftClient;
@@ -42,12 +45,15 @@ public final class ModuleManager {
             this.byCategory.put(category, new ArrayList<>());
         }
 
-        // Combat (first PvP module; Movement is the other prepared PvP category hook)
+        // Combat (1.21 PvP suite; Movement is the other prepared PvP category hook)
         register(new GearHighlightModule());
+        register(new TargetHudModule());
+        register(new CombatIndicatorModule());
 
         // Overlay
         register(new WatermarkModule());
         register(new ArrayListModule());
+        register(new PvpSuppliesModule());
         register(new InfoHudModules.Fps());
         register(new InfoHudModules.Cps());
         register(new InfoHudModules.Coordinates());

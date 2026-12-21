@@ -7,6 +7,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix3x2fStack;
 
@@ -37,6 +38,35 @@ public final class RenderUtils {
 
     public static void textCentered(DrawContext context, TextRenderer textRenderer, String value, float centerX, float y, int color, boolean shadow) {
         text(context, textRenderer, value, centerX - textRenderer.getWidth(value) / 2.0F, y, color, shadow);
+    }
+
+    /** Draws bold text, used by the HUD cards for names, counts and status badges. */
+    public static void boldText(DrawContext context, TextRenderer textRenderer, String value, float x, float y, int color, boolean shadow) {
+        context.drawText(textRenderer, Text.literal(value).formatted(Formatting.BOLD), Math.round(x), Math.round(y), color, shadow);
+    }
+
+    /** Pixel width of {@code value} drawn as bold text. */
+    public static float boldWidth(TextRenderer textRenderer, String value) {
+        return textRenderer.getWidth(Text.literal(value).formatted(Formatting.BOLD));
+    }
+
+    /** Truncates bold text with a trailing {@code ..} so it fits inside {@code maxWidth}. */
+    public static String fitBold(TextRenderer textRenderer, String value, float maxWidth) {
+        if (maxWidth <= 0.0F) {
+            return "";
+        }
+        if (boldWidth(textRenderer, value) <= maxWidth) {
+            return value;
+        }
+        String ellipsis = "..";
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            if (boldWidth(textRenderer, builder.toString() + value.charAt(i) + ellipsis) > maxWidth) {
+                break;
+            }
+            builder.append(value.charAt(i));
+        }
+        return builder.toString() + ellipsis;
     }
 
     /** Draws text scaled around its top-left corner. */

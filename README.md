@@ -221,10 +221,12 @@ minification and magnification, so it never shows nearest-neighbour stair steps 
 scale. `Logo` draws it through the GUI pipeline; the ClickGUI header, watermark, home screen,
 startup screen and corner plate all reuse the same texture and helper.
 
-## Modules (32)
+## Modules (35)
 
-**Overlay (14)** — Watermark, ArrayList, FPS, CPS, Coordinates, Keystrokes, Armor Status,
-Ping, Speed, Time, Direction, Memory, Entity Count, Player Status.
+**Overlay (15)** — Watermark, ArrayList, PvP Supplies (totem, crystal, anchor, glowstone,
+golden apple, XP bottle and wind charge counter with a pulsing low totem alert), FPS, CPS,
+Coordinates, Keystrokes, Armor Status, Ping, Speed, Time, Direction, Memory, Entity Count,
+Player Status.
 
 **Visual (5)** — Fullbright (Night Vision + gamma slider), Zoom (smooth FOV with
 magnification), Custom Crosshair (cross/dot styles, distance-based RGBA colouring, hides the
@@ -240,8 +242,12 @@ disconnect.
 **Cosmetics (1)** — Before Name Icon: draws the Nova Premium badge before your name in chat,
 the tab list and your nametag.
 
-**Combat (1)** — Gear Highlight: highlights the best armour, weapon and tool in the
-inventory and in any open container.
+**Combat (3)** — Gear Highlight (highlights the best armour, weapon and tool in the
+inventory and in any open container), TargetHUD (animated frosted-glass combat card for the
+player or entity you fight, with rounded skin face, win/lose badge, health and absorption
+bars, delayed damage ghost bar, armour and distance) and Combat Indicator (shield stun
+countdown pill from your own item cooldown or an axe hit on a blocking player, plus a mace
+fall distance pill with a READY highlight).
 
 **Movement (0, upcoming hook)** — reserved for upcoming PvP movement modules. The category
 already exists in the sidebar (count `0`) and shows a short coming-soon message until the

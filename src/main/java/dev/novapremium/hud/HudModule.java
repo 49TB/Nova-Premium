@@ -58,6 +58,25 @@ public abstract class HudModule extends Module {
 
     protected abstract void renderContent(DrawContext context, TextRenderer textRenderer, int x, int y);
 
+    /**
+     * Whether this element paints its own frosted-glass frame instead of the generic plate
+     * from {@link #renderAt}. When true, {@link #renderAt} hands the whole element bounds to
+     * {@link #renderCustom} and skips the shared background, label and content pass, so the
+     * element can draw rounded glass plates, gradient borders and animated previews itself.
+     */
+    protected boolean hasCustomFrame() {
+        return false;
+    }
+
+    /**
+     * Draws the complete element at {@code x, y} when {@link #hasCustomFrame()} is true.
+     * The caller owns every pixel of the {@code getWidth() x getHeight()} box, including
+     * the optional label (see {@link #isLabelShown()}) and the background switch
+     * (see {@link #isBackgroundShown()}).
+     */
+    protected void renderCustom(DrawContext context, TextRenderer textRenderer, int x, int y) {
+    }
+
     public final int getWidth() {
         int content = getContentWidth();
         if (this.showLabel.getValue() && mc.textRenderer != null) {
@@ -80,6 +99,11 @@ public abstract class HudModule extends Module {
         this.showLabel.toggle();
     }
 
+    /** The label shown above the content: the custom label text, or the module name when empty. */
+    protected final String label() {
+        return this.labelText.getValue().isEmpty() ? getName() : this.labelText.getValue();
+    }
+
     /** Whether the translucent plate behind the content is drawn. */
     public final boolean isBackgroundShown() {
         return this.showBackground.getValue();
@@ -100,6 +124,10 @@ public abstract class HudModule extends Module {
     /** Draws the element at an explicit screen position, used by both the HUD and its editor. */
     public final void renderAt(DrawContext context, int x, int y) {
         TextRenderer textRenderer = mc.textRenderer;
+        if (hasCustomFrame()) {
+            renderCustom(context, textRenderer, x, y);
+            return;
+        }
         if (this.showBackground.getValue()) {
             RenderUtils.roundedRect(context, x, y, getWidth(), getHeight(), 3.5F, getPanelColor());
             // Hairline border tinted by the active theme accent so HUD plates follow the theme.
