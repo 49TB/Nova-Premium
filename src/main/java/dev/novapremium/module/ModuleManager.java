@@ -19,9 +19,12 @@ import dev.novapremium.module.modules.EntityDistanceModule;
 import dev.novapremium.module.modules.FullbrightModule;
 import dev.novapremium.module.modules.GearHighlightModule;
 import dev.novapremium.module.modules.InfoHudModules;
+import dev.novapremium.module.modules.NoJumpDelayModule;
 import dev.novapremium.module.modules.ParticlesModule;
 import dev.novapremium.module.modules.PvpSuppliesModule;
+import dev.novapremium.module.modules.SprintResetHelperModule;
 import dev.novapremium.module.modules.TargetHudModule;
+import dev.novapremium.module.modules.ToggleSneakModule;
 import dev.novapremium.module.modules.WatermarkModule;
 import dev.novapremium.module.modules.ZoomModule;
 import net.minecraft.client.MinecraftClient;
@@ -45,10 +48,15 @@ public final class ModuleManager {
             this.byCategory.put(category, new ArrayList<>());
         }
 
-        // Combat (1.21 PvP suite; Movement is the other prepared PvP category hook)
+        // Combat (1.21 PvP HUD suite)
         register(new GearHighlightModule());
         register(new TargetHudModule());
         register(new CombatIndicatorModule());
+
+        // Movement (1.21 PvP movement pack)
+        register(new ToggleSneakModule());
+        register(new NoJumpDelayModule());
+        register(new SprintResetHelperModule());
 
         // Overlay
         register(new WatermarkModule());

@@ -3,6 +3,7 @@ package dev.novapremium.mixin;
 import dev.novapremium.NovaPremiumClient;
 import dev.novapremium.module.ModuleManager;
 import dev.novapremium.module.modules.CombatIndicatorModule;
+import dev.novapremium.module.modules.SprintResetHelperModule;
 import dev.novapremium.module.modules.TargetHudModule;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.entity.Entity;
@@ -13,9 +14,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Forwards every local player attack to the PvP HUD modules: TargetHUD starts (or
- * refreshes) its combat card on the victim, and the Combat Indicator starts a five second
- * shield stun countdown when an axe hit breaks a raised shield.
+ * Forwards every local player attack to the PvP modules: TargetHUD starts (or refreshes)
+ * its combat card on the victim, the Combat Indicator starts a five second shield stun
+ * countdown when an axe hit breaks a raised shield, and the Sprint Reset Helper schedules
+ * its W-tap reset or crosshair cue on sprinting melee hits.
  */
 @Mixin(ClientPlayerInteractionManager.class)
 public abstract class ClientPlayerInteractionManagerMixin {
@@ -32,6 +34,10 @@ public abstract class ClientPlayerInteractionManagerMixin {
         CombatIndicatorModule indicator = manager.get(CombatIndicatorModule.class);
         if (indicator != null) {
             indicator.onAttack(player, target);
+        }
+        SprintResetHelperModule sprintReset = manager.get(SprintResetHelperModule.class);
+        if (sprintReset != null) {
+            sprintReset.onAttack(player, target);
         }
     }
 }

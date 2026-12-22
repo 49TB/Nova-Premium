@@ -686,7 +686,6 @@ public final class ClickGuiScreen extends Screen {
 
             int count = NovaPremiumClient.getModuleManager() == null ? 0
                     : NovaPremiumClient.getModuleManager().getModules(tab.category).size();
-            boolean upcoming = tab.category.isUpcoming() && count == 0;
             String badgeText = String.valueOf(count);
             float badgeHeight = 14.0F;
             float badgeWidth = Math.max(18.0F, textRenderer.getWidth(badgeText) + 10.0F);
@@ -708,7 +707,6 @@ public final class ClickGuiScreen extends Screen {
             String label = RenderUtils.fit(textRenderer, tab.category.getDisplayName(),
                     badgeX - labelX - 6.0F);
             int labelColor = active ? 0xFFFFFFFF
-                    : upcoming ? TEXT_MUTED
                     : hover ? ColorUtils.rgba(0xD6D6DE, 250) : ColorUtils.rgba(0x9C9CA8, 245);
             RenderUtils.text(context, textRenderer, label, labelX, textY, labelColor, active);
         }
@@ -723,12 +721,7 @@ public final class ClickGuiScreen extends Screen {
         String heading = this.query.isEmpty() ? this.category.getDisplayName() : "Search";
         RenderUtils.scaledText(context, textRenderer, heading, this.contentX + offset,
                 this.contentY + 4.0F, 1.1F, TEXT_PRIMARY, true);
-        String summary;
-        if (this.category.isUpcoming() && this.query.isEmpty() && this.matchCount == 0) {
-            summary = "Coming soon";
-        } else {
-            summary = this.matchCount == 1 ? "1 module" : this.matchCount + " modules";
-        }
+        String summary = this.matchCount == 1 ? "1 module" : this.matchCount + " modules";
         float headingWidth = textRenderer.getWidth(heading) * 1.1F;
         if (this.contentWidth >= 250.0F) {
             RenderUtils.text(context, textRenderer, summary,
@@ -772,10 +765,7 @@ public final class ClickGuiScreen extends Screen {
                                   float viewportHeight) {
         String title;
         String hint = null;
-        if (this.category.isUpcoming() && this.query.isEmpty() && !this.filterEnabledOnly) {
-            title = this.category.getDisplayName() + " modules are coming soon";
-            hint = "New PvP tools will appear here in a future update.";
-        } else if (!this.query.isEmpty()) {
+        if (!this.query.isEmpty()) {
             title = this.filterEnabledOnly
                     ? "No enabled modules match \"" + this.query + "\""
                     : "No modules match \"" + this.query + "\"";

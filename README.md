@@ -10,11 +10,12 @@ ClickGUI with soft-rounded SDF geometry, gold marble veins and the **Nova Gold**
 - Config: `config/nova-premium.json` (accounts: `config/nova-premium/accounts.json`)
 - Jar: `nova-premium-<version>.jar`
 
-> **Disclaimer:** Nova Premium is a quality-of-life and visual utility mod, intended for
-> singleplayer and quality-of-life use. It is **not** a cheat client: there is no combat,
-> reach or movement automation aimed at other players.
+> **Disclaimer:** Nova Premium is a quality-of-life and visual utility mod intended for
+> singleplayer and normal PvP play. It is **not** a cheat client: there is no reach, aimbot
+> or movement exploit, and every helper only adjusts your own client input and sends normal
+> vanilla packets.
 
-Current version: **v2.5.0**.
+Current version: **v2.6.0**.
 
 ## UI
 
@@ -56,9 +57,9 @@ A centered, soft-rounded modern PvP window, painted exclusively through `SdfRend
 - **Category sidebar** — separated from the content area by a subtle `1px` vertical divider
   and introduced by the small uppercase `MODULES` group label in muted grey (`#6E6E78`).
   Categories: **Overlay, Visual, Utility, Performance, Cosmetics, Combat, Movement, Client**.
-  **Combat** hosts the Gear Highlight PvP helper; **Movement** is the prepared hook for the
-  upcoming PvP movement modules (count `0` with a short coming-soon message until its first
-  module is registered). The active category pill has a soft dark-gold/accent fill, a crisp
+  **Combat** hosts the Gear Highlight, TargetHUD and Combat Indicator PvP helpers, and
+  **Movement** hosts Toggle Sneak, No Jump Delay and Sprint Reset Helper. The active
+  category pill has a soft dark-gold/accent fill, a crisp
   `2px` vertical accent bar on its left edge, a bold white label and a right-aligned rounded
   count badge. There are no ASCII or letter placeholder icons: the sidebar is clean text-only
   alignment.
@@ -221,7 +222,7 @@ minification and magnification, so it never shows nearest-neighbour stair steps 
 scale. `Logo` draws it through the GUI pipeline; the ClickGUI header, watermark, home screen,
 startup screen and corner plate all reuse the same texture and helper.
 
-## Modules (35)
+## Modules (38)
 
 **Overlay (15)** — Watermark, ArrayList, PvP Supplies (totem, crystal, anchor, glowstone,
 golden apple, XP bottle and wind charge counter with a pulsing low totem alert), FPS, CPS,
@@ -249,9 +250,11 @@ bars, delayed damage ghost bar, armour and distance) and Combat Indicator (shiel
 countdown pill from your own item cooldown or an axe hit on a blocking player, plus a mace
 fall distance pill with a READY highlight).
 
-**Movement (0, upcoming hook)** — reserved for upcoming PvP movement modules. The category
-already exists in the sidebar (count `0`) and shows a short coming-soon message until the
-first Movement module is registered.
+**Movement (3)** — Toggle Sneak (sneak-key toggle with menu persistence, automatic
+flight/vehicle disable and a themed `Sneaking` HUD pill), No Jump Delay (clears the 10-tick
+vanilla jump cooldown while grounded so held jump hops again immediately) and Sprint Reset
+Helper (`Smart W-Tap` forward input reset for 1–3 ticks or a `Visual Cue` crosshair `RESET`
+pulse, with a 150–600 ms minimum delay and players-only filter).
 
 **Client (2)** — Theme (Nova Gold default, six presets, custom primary/secondary RGBA,
 gradient mode) and ClickGUI (the rebindable `Right Shift` hotkey).
@@ -343,8 +346,8 @@ The requested deep-render modules are still absent: 360° Freelook (camera mixin
 Waypoints with beacon beams and distance labels (world render pass), 3D item physics,
 per-entity hit-colour overlays and real entity culling hooks. Each needs render-pipeline or
 camera internals that could not be verified without a 1.21.11 build environment, so they are
-documented rather than guessed at. The Movement category is a prepared hook with no modules
-yet; Combat currently ships Gear Highlight.
+documented rather than guessed at. Combat ships Gear Highlight, TargetHUD and Combat
+Indicator; Movement ships Toggle Sneak, No Jump Delay and Sprint Reset Helper.
 
 Three requested features are delivered in a reduced form:
 
@@ -366,7 +369,7 @@ Fabric Loom `1.19.7` (pinned for reproducible CI) and the committed Gradle `9.9.
 ./gradlew build    # Windows: gradlew.bat build
 ```
 
-Jar: `build/libs/nova-premium-2.5.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
+Jar: `build/libs/nova-premium-2.6.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
 0.141.6+1.21.11.
 
 ### Automated GitHub build (direct `.jar`, no `.zip`)
@@ -394,7 +397,7 @@ src/main/java/dev/novapremium/
   hud/HudLayout.java             HUD positions + default placement
   gui/ClickGuiScreen.java        frosted-glass modal with wallpaper, swatch grid, cards, filter, settings
   gui/HudEditorScreen.java       drag-and-drop HUD editor with snapping
-  module/Category.java           sidebar categories incl. Combat / Movement hooks
+  module/Category.java           sidebar categories
   module/modules/ThemeModule.java  presets (wallpaper + glass + accents), accent flow, wallpaper sync
   util/Theme.java                live design tokens (animated accents, glass, glow, accent text)
   util/SdfRenderer.java          GLSL rounded-box SDF pipeline (shaders in assets/novapremium)
@@ -415,6 +418,9 @@ src/main/java/dev/novapremium/
   mixin/DrawContextAccessor.java  exposes the GuiRenderState for custom elements
   mixin/LogoDrawerMixin.java     suppresses the vanilla Minecraft wordmark
   mixin/InGameHudMixin.java      hides the vanilla crosshair
+  mixin/LivingEntityMixin.java   No Jump Delay jump cooldown reset
+  mixin/KeyboardInputMixin.java  Toggle Sneak virtual hold before input tick
+  mixin/KeyBindingAccessor.java  reads a key binding's bound key
 src/main/resources/assets/novapremium/
   shaders/core/sdf_rounded_rect.vsh / .fsh   rounded-box SDF shader
   textures/logo.png              linear-filtered brand mark
