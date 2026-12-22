@@ -53,6 +53,23 @@ jobs:
           ls -la release
           test -n "$(ls -A release)"
 
+      - name: Clean old jar and zip assets from the release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG does not exist yet; nothing to clean."
+            exit 0
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.name | test("^nova-premium-.*\\.(jar|zip)$")) | .name' |
+            while IFS= read -r asset; do
+              echo "Removing old asset: $asset"
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            done
+
       - name: Publish direct .jar to GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
