@@ -3,7 +3,7 @@
   "id": "novapremium",
   "version": "${version}",
   "name": "Nova Premium",
-  "description": "Nova Premium: a clean, modern client-side QoL and visual utility mod for Minecraft 1.21.11. A soft-rounded dark-glass ClickGUI with SDF anti-aliased edges, gold marble veins, search, per-module settings and keybinds, the Nova Gold theme system with presets, a drag-and-drop HUD editor with snapping, and 38 overlay, visual, utility, performance, cosmetics, combat, movement and client modules. Not a cheat client.",
+  "description": "Nova Premium: a clean, modern client-side QoL and visual utility mod for Minecraft 1.21.11. A vector-smooth ClickGUI and HUD rendered with real-time SDF shaders in four flagship surface materials (Liquid Glass, Liquid Gold, Liquid Silver, Diamond), crisp TrueType vector typography, 1080p procedural wallpapers, per-module settings and keybinds, a clean-grid drag-and-drop HUD editor with snapping, and 38 overlay, visual, utility, performance, cosmetics, combat, movement and client modules. Not a cheat client.",
   "authors": [
     "Nova Premium"
   ],

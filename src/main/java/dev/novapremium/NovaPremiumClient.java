@@ -22,7 +22,8 @@ import org.slf4j.LoggerFactory;
 public final class NovaPremiumClient implements ClientModInitializer {
     public static final String MOD_ID = "novapremium";
     public static final String NAME = "Nova Premium";
-    public static final String VERSION = "2.6.0";
+    /** Release rule: keep this in sync with mod_version and fabric.mod.json. */
+    public static final String VERSION = "2.7.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static NovaPremiumClient instance;

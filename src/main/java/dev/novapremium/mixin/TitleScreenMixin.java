@@ -9,8 +9,10 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.SplashTextRenderer;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
+import org.spongepowered.asm.mixin.Shadow;
 import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,6 +33,10 @@ public abstract class TitleScreenMixin {
     private static final int MODS_BUTTON_WIDTH = 124;
     private static final int MODS_BUTTON_HEIGHT = 18;
 
+    /** The tilted yellow vanilla splash text is removed on the Nova title screen. */
+    @Shadow
+    private SplashTextRenderer splashText;
+
     /**
      * Adds a real button (not a painted hot spot) so it gets vanilla focus, narration and
      * press handling. It sits in the top-right corner, clear of the logo and the action
@@ -46,6 +52,9 @@ public abstract class TitleScreenMixin {
                         button -> client.setScreen(new ClickGuiScreen().returnTo(title)))
                 .dimensions(x, 12, MODS_BUTTON_WIDTH, MODS_BUTTON_HEIGHT)
                 .build());
+        // Remove the tilted yellow vanilla splash text ("Music by C418!" and friends):
+        // it clashes with the sleek material header.
+        this.splashText = null;
     }
 
     @Inject(method = "render", at = @At("TAIL"))
@@ -64,6 +73,17 @@ public abstract class TitleScreenMixin {
         float logoHeight = MathHelper.clamp(height * 0.17F, 44.0F, 104.0F);
         float logoBottom = height / 4.0F + 22.0F;
         float logoTop = logoBottom - logoHeight;
+        // Material logo badge: active surface material with refracted backdrop behind the mark.
+        float logoWidth = Logo.widthFor(logoHeight);
+        float badgeWidth = Math.min(width - 16.0F, logoWidth + 34.0F);
+        float badgeHeight = logoHeight + 16.0F;
+        float badgeX = centerX - badgeWidth / 2.0F;
+        float badgeY = logoTop - 8.0F;
+        dev.novapremium.util.SdfRenderer.panel(context, badgeX, badgeY, badgeWidth, badgeHeight,
+                Math.min(Theme.cornerRadius() * 1.35F, Math.min(badgeWidth, badgeHeight) / 2.0F),
+                Theme.material(), dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardBg(), 0.58F),
+                dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardHoverBg(), 0.72F),
+                Math.max(1.0F, Theme.borderThickness()), true);
         Logo.drawCentered(context, centerX, logoTop, logoHeight, 1.0F, true);
         Brand.tagline(context, textRenderer, centerX, logoBottom + 7.0F, 1.0F);
         // Short theme-accent underline that ties the header to the active palette.

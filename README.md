@@ -15,7 +15,7 @@ ClickGUI with soft-rounded SDF geometry, gold marble veins and the **Nova Gold**
 > or movement exploit, and every helper only adjusts your own client input and sends normal
 > vanilla packets.
 
-Current version: **v2.6.0**.
+Current version: **v2.7.0**.
 
 ## UI
 
@@ -90,7 +90,7 @@ A centered, soft-rounded modern PvP window, painted exclusively through `SdfRend
   right-clicking any element switches it on or off. `Reset` restores the tidy default column,
   `Done`/`Escape` returns to the game.
 
-### Theme (`Nova Gold` default)
+### Theme (`Liquid Glass` default, with Liquid Gold, Liquid Silver and Diamond materials)
 
 The client ships a full wallpaper and frosted-glass theme system. `ThemeModule` is always
 active and kept out of the HUD ArrayList; `Theme` is the pure read side used by every render
@@ -358,6 +358,19 @@ Three requested features are delivered in a reduced form:
 - The performance modules (Entity Distance, View Distance, Simulation Distance, Biome Blend,
   Particles) drive verified vanilla options rather than a custom entity-culling pass.
 
+## Release version rule
+
+Every release bumps the version number consistently in all three places and pushes an
+annotated tag that matches the new version:
+
+1. `gradle.properties` (`mod_version`)
+2. `fabric.mod.json` (resolved automatically from `${version}`)
+3. `NovaPremiumClient.VERSION` (used by the Title Screen, ClickGUI footer, corner branding and Watermark)
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which sets up Java 21, runs the
+Gradle build on JDK 25 (Fabric Loom 1.19.7 requires a JVM 25 runtime while the mod targets
+Java 21 bytecode) and publishes the compiled `.jar` directly to a GitHub Release for that tag.
+
 ## Build
 
 Running Gradle needs **JDK 25** (Fabric Loom 1.19.7 requires a JVM 25 runtime); the mod
@@ -369,22 +382,25 @@ Fabric Loom `1.19.7` (pinned for reproducible CI) and the committed Gradle `9.9.
 ./gradlew build    # Windows: gradlew.bat build
 ```
 
-Jar: `build/libs/nova-premium-2.6.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
+Jar: `build/libs/nova-premium-2.7.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
 0.141.6+1.21.11.
 
 ### Automated GitHub build (direct `.jar`, no `.zip`)
 
-`.github/workflows/build.yml` runs on every push to `main` (and on `v*` tags and manual
-dispatches, with pull requests built but not released):
+`.github/workflows/build.yml` runs on every push to `main`, on pull requests (built
+without releasing) and on manual dispatches.
 
 1. Sets up **JDK 25** (Temurin) and runs `./gradlew build`.
 2. Copies only the compiled mod jar into `release/` (the `-sources.jar` and any `-dev.jar`
    are excluded).
-3. Publishes/updates a GitHub Release via `softprops/action-gh-release@v2` with
-   `files: release/*.jar`, `overwrite_files: true` and `make_latest: true`. Pushes to `main`
-   update the moving `latest` release; a `v*` tag creates the release under that tag. The
-   release asset is the `.jar` itself, directly downloadable — it is never wrapped in a
-   `.zip` archive.
+3. Publishes/updates the moving `latest` GitHub Release via `softprops/action-gh-release@v2`
+   with `files: release/*.jar`, `overwrite_files: true` and `make_latest: true`.
+
+`.github/workflows/release.yml` owns version-tag releases: pushing any `v*` tag (or
+running it manually) sets up Java 21, runs the Gradle build on JDK 25, locates the compiled
+mod jar (excluding `-sources.jar` and `-dev.jar`), and creates a GitHub Release for that tag
+with `generate_release_notes: true`. The release asset is the `.jar` itself, directly
+downloadable — it is never wrapped in a `.zip` archive.
 
 ## Source layout
 
@@ -401,7 +417,7 @@ src/main/java/dev/novapremium/
   module/modules/ThemeModule.java  presets (wallpaper + glass + accents), accent flow, wallpaper sync
   util/Theme.java                live design tokens (animated accents, glass, glow, accent text)
   util/SdfRenderer.java          GLSL rounded-box SDF pipeline (shaders in assets/novapremium)
-  util/WallpaperGenerator.java   eight procedural 1024x640 HD wallpapers
+  util/WallpaperGenerator.java   eight procedural 1920x1080 HD wallpapers
   util/ThemeTextureManager.java  linear wallpaper textures, custom PNG/JPG scan, rounded masks
   util/FeaturedServer.java       Maceful ad constants and matching
   mixin/SplashOverlayMixin.java  branded startup screen with eased progress

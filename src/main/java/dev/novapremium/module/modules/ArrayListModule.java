@@ -86,9 +86,10 @@ public final class ArrayListModule extends HudModule {
     }
 
     private int rowTextWidth(TextRenderer textRenderer, Module module) {
-        int width = textRenderer.getWidth(module.getName());
+        int width = (int) Math.ceil(RenderUtils.textWidth(textRenderer, module.getName()));
         if (this.showKeybinds.getValue() && module.getKeybind() != KeyNames.NONE) {
-            width += KEY_GAP + textRenderer.getWidth("[" + module.getKeybindName() + "]");
+            width += KEY_GAP + (int) Math.ceil(RenderUtils.textWidth(textRenderer,
+                    "[" + module.getKeybindName() + "]"));
         }
         return width;
     }
@@ -138,13 +139,13 @@ public final class ArrayListModule extends HudModule {
             float textRight = plateX + plateWidth - 7.0F;
             float textY = rowY + (ROW_HEIGHT - 8) / 2.0F;
             if (row.keyText != null) {
-                int keyWidth = textRenderer.getWidth(row.keyText);
+                int keyWidth = (int) Math.ceil(RenderUtils.textWidth(textRenderer, row.keyText));
                 RenderUtils.text(context, textRenderer, row.keyText, textRight - keyWidth, textY,
                         Theme.primary(Math.round(220.0F * visibility)), false);
                 textRight -= keyWidth + KEY_GAP;
             }
             RenderUtils.text(context, textRenderer, row.name,
-                    textRight - textRenderer.getWidth(row.name), textY,
+                    textRight - RenderUtils.textWidth(textRenderer, row.name), textY,
                     ColorUtils.rgba(0xF2FBFF, Math.round(235.0F * visibility)), false);
 
             rowY += ROW_HEIGHT + ROW_GAP;

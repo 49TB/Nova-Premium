@@ -17,6 +17,8 @@ import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.KeyNames;
 import dev.novapremium.util.Logo;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
+import dev.novapremium.util.SurfaceMaterial;
 import dev.novapremium.util.Theme;
 import dev.novapremium.util.ThemeTextureManager;
 import dev.novapremium.util.WallpaperGenerator;
@@ -299,7 +301,8 @@ public final class ClickGuiScreen extends Screen {
         this.titleScale = this.panelWidth >= 440.0F ? 1.12F : 1.0F;
         this.titleX = this.logoX + Logo.widthFor(LOGO_HEIGHT) + 9.0F;
         this.titleY = this.panelY + (HEADER_HEIGHT - 9.0F * this.titleScale) / 2.0F - 0.5F;
-        float brandTextWidth = measure == null ? 72.0F : measure.getWidth(BRAND_TITLE) * this.titleScale;
+        float brandTextWidth = measure == null ? 72.0F
+                : RenderUtils.textWidth(measure, BRAND_TITLE) * this.titleScale;
         float brandRight = this.titleX + brandTextWidth;
 
         this.hudButtonX = this.panelX + this.panelWidth - HEADER_PADDING - HUD_BUTTON_WIDTH;
@@ -531,8 +534,11 @@ public final class ClickGuiScreen extends Screen {
         // the sidebar glass colour, clipped to the exact 15px window silhouette.
         RenderUtils.glow(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
                 MODAL_RADIUS, Theme.glow(30), 4, 12.0F);
-        RenderUtils.roundedRect(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
-                MODAL_RADIUS, Theme.sidebarBg());
+        // Material shell: the active Liquid Glass / Gold / Silver / Diamond shader shades the
+        // full window and refracts the blurred wallpaper backdrop through the glass.
+        SdfRenderer.panel(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
+                MODAL_RADIUS, Theme.material(), Theme.sidebarBg(),
+                ColorUtils.lerp(Theme.sidebarBg(), Theme.windowTint(), 0.45F), 0.0F, true);
 
         // Content side (right of the sidebar divider): the theme-tinted veil, the HD wallpaper
         // clipped to the exact rounded silhouette, then the frosted-glass dim layer. The
@@ -582,16 +588,25 @@ public final class ClickGuiScreen extends Screen {
     /* --------------------------------------------------------------- header */
 
     private void renderHeader(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
-        // Brand: linear-filtered logo mark next to the bold wordmark.
+        // Brand: material logo badge with the linear-filtered mark and bold wordmark.
+        float brandWidth = RenderUtils.textWidth(textRenderer, BRAND_TITLE) * this.titleScale;
+        float badgeWidth = Math.max(Logo.widthFor(LOGO_HEIGHT) + 44.0F,
+                this.titleX + brandWidth - this.logoX + 10.0F);
+        SdfRenderer.panel(context, this.logoX - 8.0F, this.logoY - 7.0F, badgeWidth + 8.0F,
+                LOGO_HEIGHT + 14.0F, 11.0F, Theme.material(),
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.55F),
+                ColorUtils.scaleAlpha(Theme.cardHoverBg(), 0.45F), 1.0F, true);
         Logo.draw(context, this.logoX, this.logoY, LOGO_HEIGHT, 1.0F, false);
         RenderUtils.scaledText(context, textRenderer, BRAND_TITLE, this.titleX, this.titleY,
                 this.titleScale, 0xFFFFFFFF, true);
 
-        // Search pill: dark translucent, rounded, with a drawn magnifying-glass icon.
+        // Search pill: material surface with a drawn magnifying-glass icon.
         boolean searchHover = isInside(mouseX, mouseY, this.searchX, this.searchY,
                 this.searchWidth, this.searchHeight);
-        RenderUtils.roundedRect(context, this.searchX, this.searchY, this.searchWidth,
-                this.searchHeight, 10.0F, ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.78F));
+        SdfRenderer.panel(context, this.searchX, this.searchY, this.searchWidth,
+                this.searchHeight, 12.0F, Theme.material(),
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.78F),
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.55F), 0.0F, true);
         int searchBorder = this.searchFocused ? Theme.accentBorder(190)
                 : searchHover ? Theme.accentBorder(100) : Theme.border();
         RenderUtils.roundedBorder(context, this.searchX, this.searchY, this.searchWidth,
@@ -622,12 +637,11 @@ public final class ClickGuiScreen extends Screen {
         boolean hudAvailable = this.client.world != null;
         boolean hudHover = hudAvailable && isInside(mouseX, mouseY, this.hudButtonX,
                 this.hudButtonY, HUD_BUTTON_WIDTH, HUD_BUTTON_HEIGHT);
-        RenderUtils.roundedRect(context, this.hudButtonX, this.hudButtonY, HUD_BUTTON_WIDTH,
-                HUD_BUTTON_HEIGHT, 8.0F,
-                Theme.primary(hudAvailable ? (hudHover ? 48 : 24) : 10));
-        RenderUtils.roundedBorder(context, this.hudButtonX, this.hudButtonY, HUD_BUTTON_WIDTH,
-                HUD_BUTTON_HEIGHT, 8.0F, 1.0F,
-                Theme.primary(hudAvailable ? (hudHover ? 165 : 78) : 28));
+        SdfRenderer.panel(context, this.hudButtonX, this.hudButtonY, HUD_BUTTON_WIDTH,
+                HUD_BUTTON_HEIGHT, 10.0F, Theme.material(),
+                Theme.primary(hudAvailable ? (hudHover ? 64 : 32) : 12),
+                Theme.primary(hudAvailable ? (hudHover ? 36 : 16) : 6),
+                hudAvailable ? 1.0F : 0.5F, true);
         RenderUtils.textCentered(context, textRenderer, "HUD",
                 this.hudButtonX + HUD_BUTTON_WIDTH / 2.0F,
                 this.hudButtonY + (HUD_BUTTON_HEIGHT - 8.0F) / 2.0F,
@@ -665,30 +679,26 @@ public final class ClickGuiScreen extends Screen {
             boolean active = tab.category == this.category;
             boolean hover = isInside(mouseX, mouseY, tab.x, tab.y, tab.width, tab.height);
             if (active) {
-                if (Theme.gradient()) {
-                    RenderUtils.roundedHorizontalGradient(context, tab.x, tab.y, tab.width,
-                            tab.height, 8.0F, Theme.left(52), Theme.right(44));
-                } else {
-                    RenderUtils.roundedRect(context, tab.x, tab.y, tab.width, tab.height, 8.0F,
-                            Theme.primary(44));
-                }
-                RenderUtils.roundedBorderGradient(context, tab.x, tab.y, tab.width, tab.height,
-                        8.0F, 1.0F, Theme.left(115), Theme.right(85));
+                int leftFill = Theme.gradient() ? Theme.left(52) : Theme.primary(44);
+                int rightFill = Theme.gradient() ? Theme.right(44) : Theme.primary(38);
+                SdfRenderer.panel(context, tab.x, tab.y, tab.width, tab.height, 9.0F,
+                        Theme.material(), leftFill, rightFill, 1.0F, true);
                 // Crisp two-pixel accent indicator on the left edge of the active pill.
                 float barHeight = Math.min(tab.height - 12.0F, 14.0F);
                 RenderUtils.roundedRect(context, tab.x + 3.0F,
                         tab.y + (tab.height - barHeight) / 2.0F, 2.0F, barHeight, 1.0F,
                         Theme.primary());
             } else if (hover) {
-                RenderUtils.roundedRect(context, tab.x, tab.y, tab.width, tab.height, 8.0F,
-                        ColorUtils.rgba(0xFFFFFF, 9));
+                SdfRenderer.panel(context, tab.x, tab.y, tab.width, tab.height, 9.0F,
+                        Theme.material(), ColorUtils.rgba(0xFFFFFF, 10),
+                        ColorUtils.rgba(0xFFFFFF, 6), 0.0F, false);
             }
 
             int count = NovaPremiumClient.getModuleManager() == null ? 0
                     : NovaPremiumClient.getModuleManager().getModules(tab.category).size();
             String badgeText = String.valueOf(count);
             float badgeHeight = 14.0F;
-            float badgeWidth = Math.max(18.0F, textRenderer.getWidth(badgeText) + 10.0F);
+            float badgeWidth = Math.max(18.0F, RenderUtils.textWidth(textRenderer, badgeText) + 10.0F);
             float badgeX = tab.x + tab.width - badgeWidth - 8.0F;
             float badgeY = tab.y + (tab.height - badgeHeight) / 2.0F;
 
@@ -722,7 +732,7 @@ public final class ClickGuiScreen extends Screen {
         RenderUtils.scaledText(context, textRenderer, heading, this.contentX + offset,
                 this.contentY + 4.0F, 1.1F, TEXT_PRIMARY, true);
         String summary = this.matchCount == 1 ? "1 module" : this.matchCount + " modules";
-        float headingWidth = textRenderer.getWidth(heading) * 1.1F;
+        float headingWidth = RenderUtils.textWidth(textRenderer, heading) * 1.1F;
         if (this.contentWidth >= 250.0F) {
             RenderUtils.text(context, textRenderer, summary,
                     this.contentX + offset + headingWidth + 10.0F, this.contentY + 6.0F,
@@ -833,13 +843,15 @@ public final class ClickGuiScreen extends Screen {
         float hoverAmount = hoverAmount(module, hover);
         float easedHover = hoverAmount * hoverAmount * (3.0F - 2.0F * hoverAmount);
 
-        // Plate: frosted-glass card fill with a hint of the theme hue, lifting on hover.
-        RenderUtils.roundedRect(context, x, y, card.width, card.height, CARD_RADIUS,
-                ColorUtils.lerp(Theme.cardBg(), Theme.cardHoverBg(), easedHover));
-        // Outline: subtle theme border at rest, brightening towards the accent on hover.
-        RenderUtils.roundedBorderGradient(context, x, y, card.width, card.height, CARD_RADIUS,
-                1.0F, ColorUtils.lerp(Theme.border(), Theme.left(205), easedHover),
-                ColorUtils.lerp(Theme.border(), Theme.right(205), easedHover));
+        // Plate: active material SDF surface with backdrop refraction, lifting on hover.
+        int cardFill = ColorUtils.lerp(Theme.cardBg(), Theme.cardHoverBg(), easedHover);
+        int cardFillRight = ColorUtils.lerp(cardFill, Theme.primary(), 0.06F + 0.10F * easedHover);
+        SdfRenderer.panel(context, x, y, card.width, card.height, CARD_RADIUS, Theme.material(),
+                cardFill, cardFillRight, Math.max(1.0F, Theme.borderThickness()), true);
+        if (easedHover > 0.02F) {
+            RenderUtils.glow(context, x, y, card.width, card.height, CARD_RADIUS,
+                    Theme.glow(Math.round(34.0F * easedHover)), 2, 3.0F);
+        }
 
         float textX = geometry.textX();
         float textRight = geometry.textRight();
@@ -937,11 +949,12 @@ public final class ClickGuiScreen extends Screen {
         }
         int onLeft = Theme.left(248);
         int onRight = Theme.right(248);
-        RenderUtils.roundedHorizontalGradient(context, x, y, width, height, radius,
+        SdfRenderer.gradient(context, x, y, width, height, radius,
                 ColorUtils.lerp(SWITCH_TRACK_OFF, onLeft, eased),
-                ColorUtils.lerp(SWITCH_TRACK_OFF, onRight, eased));
-        RenderUtils.roundedBorder(context, x, y, width, height, radius, 1.0F,
-                ColorUtils.lerp(ColorUtils.rgba(0xFFFFFF, 18), ColorUtils.rgba(0xFFFFFF, 70), eased));
+                ColorUtils.lerp(SWITCH_TRACK_OFF, onRight, eased), Theme.material());
+        SdfRenderer.border(context, x, y, width, height, radius, 1.0F,
+                ColorUtils.lerp(ColorUtils.rgba(0xFFFFFF, 18), ColorUtils.rgba(0xFFFFFF, 70), eased),
+                Theme.material());
         float knob = height - 4.0F;
         float knobX = x + 2.0F + eased * (width - knob - 4.0F);
         float knobY = y + 2.0F;
@@ -978,7 +991,7 @@ public final class ClickGuiScreen extends Screen {
         // Module title, category pill and full description.
         float titleX = this.contentX + 66.0F;
         String category = this.selected.getCategory().getDisplayName();
-        float categoryWidth = textRenderer.getWidth(category) + 16.0F;
+        float categoryWidth = RenderUtils.textWidth(textRenderer, category) + 16.0F;
         float categoryX = this.contentX + this.contentWidth - categoryWidth;
         float nameWidth = categoryX - titleX - 10.0F;
         RenderUtils.scaledText(context, textRenderer,
@@ -1073,7 +1086,7 @@ public final class ClickGuiScreen extends Screen {
                         ColorUtils.rgba(0xD6D6DE, 245), false);
                 boolean editing = this.editingText == setting;
                 String value = editing ? setting.getValue() + "|" : setting.getDisplayValue();
-                float chip = Math.min(width - 130.0F, textRenderer.getWidth(value) + 16.0F);
+                float chip = Math.min(width - 130.0F, RenderUtils.textWidth(textRenderer, value) + 16.0F);
                 float chipX = x + width - chip - 10.0F;
                 RenderUtils.roundedRect(context, chipX, y + 4.0F, chip, 18.0F, 8.0F,
                         Theme.primary(editing ? 52 : 22));
@@ -1095,7 +1108,7 @@ public final class ClickGuiScreen extends Screen {
                 RenderUtils.text(context, textRenderer, setting.getName(), x + 10.0F, y + 4.0F,
                         ColorUtils.rgba(0xD6D6DE, 245), false);
                 RenderUtils.text(context, textRenderer, setting.getDisplayValue(),
-                        x + width - 10.0F - textRenderer.getWidth(setting.getDisplayValue()),
+                        x + width - 10.0F - RenderUtils.textWidth(textRenderer, setting.getDisplayValue()),
                         y + 4.0F, Theme.primary(248), false);
                 drawSlider(context, x + 10.0F, y + 21.0F, width - 20.0F, setting.getRatio());
             }
@@ -1107,7 +1120,7 @@ public final class ClickGuiScreen extends Screen {
                         setting.getColor());
                 RenderUtils.roundedBorder(context, swatchX, y + 5.0F, 24.0F, 12.0F, 5.0F, 1.0F,
                         ColorUtils.rgba(0xFFFFFF, 50));
-                float hexWidth = textRenderer.getWidth(hex);
+                float hexWidth = RenderUtils.textWidth(textRenderer, hex);
                 RenderUtils.text(context, textRenderer, hex, swatchX - hexWidth - 8.0F, y + 7.0F,
                         TEXT_SECONDARY, false);
                 RenderUtils.text(context, textRenderer,
@@ -1124,7 +1137,7 @@ public final class ClickGuiScreen extends Screen {
     /** Small rounded value chip right-aligned at {@code rightX}; used by keybind/mode rows. */
     private static void drawChip(DrawContext context, TextRenderer textRenderer, String value,
                                  float rightX, float y, boolean active) {
-        float width = textRenderer.getWidth(value) + 16.0F;
+        float width = RenderUtils.textWidth(textRenderer, value) + 16.0F;
         float x = rightX - width;
         RenderUtils.roundedRect(context, x, y, width, 18.0F, 8.0F,
                 Theme.primary(active ? 54 : 22));
@@ -1367,12 +1380,12 @@ public final class ClickGuiScreen extends Screen {
             return;
         }
         while (!remaining.isEmpty() && lines.size() < maxLines) {
-            if (textRenderer.getWidth(remaining) <= maxWidth) {
+            if (RenderUtils.textWidth(textRenderer, remaining) <= maxWidth) {
                 lines.add(remaining);
                 return;
             }
             int cut = remaining.length();
-            while (cut > 1 && textRenderer.getWidth(remaining.substring(0, cut).trim()) > maxWidth) {
+            while (cut > 1 && RenderUtils.textWidth(textRenderer, remaining.substring(0, cut).trim()) > maxWidth) {
                 cut--;
             }
             int space = remaining.lastIndexOf(' ', cut);
@@ -1450,9 +1463,14 @@ public final class ClickGuiScreen extends Screen {
             boolean hover = isInside(mouseX, mouseY, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT);
             float pulse = swatchPulse(index);
 
-            // Card plate: frosted dark glass, lifted on hover.
-            RenderUtils.roundedRect(context, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT,
-                    SWATCH_CARD_RADIUS, hover ? Theme.cardHoverBg() : Theme.cardBg());
+            // The swatch preview uses the preset's own SurfaceMaterial, so Liquid Glass,
+            // Liquid Gold, Liquid Silver and Diamond animate live inside the grid.
+            SurfaceMaterial cardMaterial = custom ? theme.material() : preset.getMaterial();
+            float cardSheen = custom ? 1.0F : Math.min(1.0F, preset.getSheen() / 1.25F);
+            // Card plate: material surface, lifted on hover.
+            int plateFill = hover ? Theme.cardHoverBg() : Theme.cardBg();
+            SdfRenderer.panelSheen(context, cardX, cardY, cardWidth, SWATCH_CARD_HEIGHT,
+                    SWATCH_CARD_RADIUS, cardMaterial, plateFill, plateFill, 0.0F, false, cardSheen);
 
             // Miniature rounded preview of the real wallpaper, masked to the preview radius.
             float previewX = cardX + SWATCH_PREVIEW_INSET;
@@ -1461,11 +1479,13 @@ public final class ClickGuiScreen extends Screen {
             float previewHeight = SWATCH_PREVIEW_HEIGHT;
             ThemeTextureManager.drawPreviewWallpaper(context, wallpaperKey, previewX, previewY,
                     previewWidth, previewHeight, SWATCH_PREVIEW_RADIUS, 255);
-            // The theme's own window tint as a dark glass veil inside the preview.
-            RenderUtils.roundedRect(context, previewX, previewY, previewWidth, previewHeight,
-                    SWATCH_PREVIEW_RADIUS, ColorUtils.scaleAlpha(tint, hover ? 0.40F : 0.50F));
-            RenderUtils.roundedBorder(context, previewX, previewY, previewWidth, previewHeight,
-                    SWATCH_PREVIEW_RADIUS, 1.0F, ColorUtils.rgba(0xFFFFFF, active ? 46 : 26));
+            // Live material preview: each preset's actual SurfaceMaterial shader overlays the
+            // wallpaper with refractive glass, metallic sheen or diamond facets.
+            SdfRenderer.panelSheen(context, previewX, previewY, previewWidth, previewHeight,
+                    SWATCH_PREVIEW_RADIUS, cardMaterial,
+                    ColorUtils.scaleAlpha(tint, hover ? 0.28F : 0.36F),
+                    ColorUtils.scaleAlpha(tint, hover ? 0.14F : 0.20F),
+                    Math.max(1.0F, Theme.borderThickness()), true, cardSheen);
 
             // Preset name on the left, two small circular colour dots on the right.
             float nameY = previewY + previewHeight + 7.0F;
@@ -1556,7 +1576,7 @@ public final class ClickGuiScreen extends Screen {
         }
         // Only show the right-hand readout when the title still has comfortable room, so
         // the two labels can never overlap on a narrow or highly scaled window.
-        float statusWidth = textRenderer.getWidth(status);
+        float statusWidth = RenderUtils.textWidth(textRenderer, status);
         float titleRoom = buttonWidth - 20.0F - statusWidth - 8.0F;
         boolean showStatus = titleRoom >= 76.0F;
         String title = RenderUtils.fit(textRenderer, "Refresh Custom Wallpapers",
@@ -1572,7 +1592,7 @@ public final class ClickGuiScreen extends Screen {
     private void renderFooter(DrawContext context, TextRenderer textRenderer) {
         float textY = this.panelY + this.panelHeight - 17.0F;
         String hint = "Right-click: settings  |  RSHIFT: close";
-        float hintWidth = textRenderer.getWidth(hint);
+        float hintWidth = RenderUtils.textWidth(textRenderer, hint);
         float hintX = this.panelX + this.panelWidth - HEADER_PADDING - hintWidth;
         String footer = "Nova Premium v" + NovaPremiumClient.VERSION;
         RenderUtils.text(context, textRenderer,

@@ -3,10 +3,12 @@ package dev.novapremium.module.modules;
 import dev.novapremium.config.ConfigManager;
 import dev.novapremium.module.Category;
 import dev.novapremium.module.Module;
+import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.module.setting.ColorSetting;
 import dev.novapremium.module.setting.ModeSetting;
 import dev.novapremium.module.setting.Setting;
 import dev.novapremium.module.setting.SliderSetting;
+import dev.novapremium.util.SurfaceMaterial;
 import dev.novapremium.util.Theme;
 import dev.novapremium.util.ThemeTextureManager;
 import dev.novapremium.util.WallpaperGenerator;
@@ -14,23 +16,17 @@ import dev.novapremium.util.WallpaperGenerator;
 import java.util.List;
 
 /**
- * Client-wide wallpaper and frosted-glass theme.
+ * Client-wide wallpaper, flagship surface material and vector UI theme.
  * <p>
- * This is a configuration module, not a gameplay toggle: it is always active so switching it
- * "off" can never silently throw the whole UI back to the default Nova Gold palette. Every
- * built-in preset bundles a procedural HD wallpaper, a primary and secondary accent, and a
- * theme-tinted window veil; {@code Custom} is selected automatically as soon as the player
- * edits a colour or picks a wallpaper by hand.
+ * Four flagship presets sit at the top of the grid - Liquid Glass, Liquid Gold, Liquid Silver
+ * and Diamond - followed by the upgraded classic Nova palettes. Each preset bundles an HD
+ * wallpaper, primary/secondary accents, a window veil and a {@link SurfaceMaterial}. The
+ * {@code Surface Material} selector lets any wallpaper and accent pair be mixed with any of the
+ * four materials, and the {@code Glass Blur / Refraction} and {@code Specular Sheen Intensity}
+ * sliders tune the shader response live.
  * <p>
- * Exposed settings (in ClickGUI order): the visual swatch grid replaces the hidden
- * {@code Preset} mode, then {@code Wallpaper} (cycles every built-in wallpaper plus the custom
- * files found in {@code config/nova-premium/themes/}, followed by the Refresh button),
- * {@code Wallpaper Opacity}, {@code Glass Blur / Dim}, {@code Accent Flow},
- * {@code Primary Color} and {@code Secondary Color}. The {@code Window Tint} setting is
- * internal preset storage and is hidden from the row list, exactly like the preset selector.
- * <p>
- * State changes are event driven rather than sampled while drawing. Loading a config keeps
- * the observers quiet and reconciles once in {@link #onConfigLoaded()}.
+ * The {@code Vector Font} switch lets users fall back to the vanilla bitmap font while all
+ * other UI styling remains unchanged.
  */
 public final class ThemeModule extends Module {
     /** How the primary and secondary accents move over time. */
@@ -60,29 +56,50 @@ public final class ThemeModule extends Module {
         }
     }
 
-    /** Built-in wallpaper + glass palettes, in display order. */
+    /** Built-in wallpaper + material palettes, in display order. */
     public enum Preset {
-        NOVA_GOLD("Nova Gold", WallpaperGenerator.OBSIDIAN_GOLD, 0xFFE5B84B, 0xFFC69320, 0xB80D0C0A),
-        CRIMSON_ECLIPSE("Crimson Eclipse", WallpaperGenerator.CRIMSON_SMOKE, 0xFFFF3B5C, 0xFFB81D3A, 0xBA11090B),
-        ARCTIC_ZERO("Arctic Zero", WallpaperGenerator.ARCTIC_FROST, 0xFF38BDF8, 0xFF0284C7, 0xB8080D14),
-        AMETHYST_VOID("Amethyst Void", WallpaperGenerator.AMETHYST_NEBULA, 0xFFA855F7, 0xFF6D28D9, 0xB80D0914),
-        EMERALD_VENOM("Emerald Venom", WallpaperGenerator.EMERALD_AURORA, 0xFF10B981, 0xFF047857, 0xB808100C),
-        CYBER_CARBON("Cyber Carbon", WallpaperGenerator.CYBER_CARBON, 0xFF22D3EE, 0xFF0EA5E9, 0xB5090D10),
-        SAKURA_DUSK("Sakura Dusk", WallpaperGenerator.SAKURA_DUSK, 0xFFF472B6, 0xFFDB2777, 0xB8120A0F),
-        PHANTOM_NOIR("Phantom Noir", WallpaperGenerator.PURE_MATTE, 0xFFF4F4F5, 0xFF71717A, 0xD809090B);
+        LIQUID_GLASS("Liquid Glass", WallpaperGenerator.ARCTIC_FROST, 0xFFE8F4FF, 0xFF7CC4FF, 0x99101824,
+                SurfaceMaterial.LIQUID_GLASS, 0.95F),
+        LIQUID_GOLD("Liquid Gold", WallpaperGenerator.OBSIDIAN_GOLD, 0xFFFFD36A, 0xFFC98A1B, 0xB80D0C0A,
+                SurfaceMaterial.LIQUID_GOLD, 1.15F),
+        LIQUID_SILVER("Liquid Silver", WallpaperGenerator.PURE_MATTE, 0xFFF2F6FF, 0xFF94A3B8, 0xC40A0D12,
+                SurfaceMaterial.LIQUID_SILVER, 1.05F),
+        DIAMOND("Diamond", WallpaperGenerator.ARCTIC_FROST, 0xFFB9F1FF, 0xFFE8D5FF, 0x9E0A1220,
+                SurfaceMaterial.DIAMOND, 1.20F),
+        NOVA_GOLD("Nova Gold", WallpaperGenerator.OBSIDIAN_GOLD, 0xFFE5B84B, 0xFFC69320, 0xB80D0C0A,
+                SurfaceMaterial.LIQUID_GOLD, 1.00F),
+        CRIMSON_ECLIPSE("Crimson Eclipse", WallpaperGenerator.CRIMSON_SMOKE, 0xFFFF3B5C, 0xFFB81D3A, 0xBA11090B,
+                SurfaceMaterial.LIQUID_GLASS, 0.85F),
+        ARCTIC_ZERO("Arctic Zero", WallpaperGenerator.ARCTIC_FROST, 0xFF38BDF8, 0xFF0284C7, 0xB8080D14,
+                SurfaceMaterial.LIQUID_SILVER, 0.95F),
+        AMETHYST_VOID("Amethyst Void", WallpaperGenerator.AMETHYST_NEBULA, 0xFFA855F7, 0xFF6D28D9, 0xB80D0914,
+                SurfaceMaterial.LIQUID_GLASS, 0.95F),
+        EMERALD_VENOM("Emerald Venom", WallpaperGenerator.EMERALD_AURORA, 0xFF10B981, 0xFF047857, 0xB808100C,
+                SurfaceMaterial.LIQUID_GLASS, 0.85F),
+        CYBER_CARBON("Cyber Carbon", WallpaperGenerator.CYBER_CARBON, 0xFF22D3EE, 0xFF0EA5E9, 0xB5090D10,
+                SurfaceMaterial.DIAMOND, 1.10F),
+        SAKURA_DUSK("Sakura Dusk", WallpaperGenerator.SAKURA_DUSK, 0xFFF472B6, 0xFFDB2777, 0xB8120A0F,
+                SurfaceMaterial.LIQUID_GLASS, 0.85F),
+        PHANTOM_NOIR("Phantom Noir", WallpaperGenerator.PURE_MATTE, 0xFFF4F4F5, 0xFF71717A, 0xD809090B,
+                SurfaceMaterial.LIQUID_SILVER, 0.90F);
 
         private final String displayName;
         private final String wallpaper;
         private final int primary;
         private final int secondary;
         private final int windowTint;
+        private final SurfaceMaterial material;
+        private final float sheen;
 
-        Preset(String displayName, String wallpaper, int primary, int secondary, int windowTint) {
+        Preset(String displayName, String wallpaper, int primary, int secondary, int windowTint,
+               SurfaceMaterial material, float sheen) {
             this.displayName = displayName;
             this.wallpaper = wallpaper;
             this.primary = primary;
             this.secondary = secondary;
             this.windowTint = windowTint;
+            this.material = material;
+            this.sheen = sheen;
         }
 
         public String getDisplayName() {
@@ -105,14 +122,22 @@ public final class ThemeModule extends Module {
         public int getWindowTint() {
             return this.windowTint;
         }
+
+        public SurfaceMaterial getMaterial() {
+            return this.material;
+        }
+
+        public float getSheen() {
+            return this.sheen;
+        }
     }
 
-    /** Every swatch the preset grid draws: the eight built-in presets plus {@code Custom}. */
+    /** Every swatch the preset grid draws: the built-in presets plus {@code Custom}. */
     public static final int PRESET_COUNT = Preset.values().length + 1;
     /** Index of the synthetic {@code Custom} mode, right after the built-in presets. */
     public static final int CUSTOM_INDEX = Preset.values().length;
 
-    private static final String DEFAULT_WALLPAPER = WallpaperGenerator.OBSIDIAN_GOLD;
+    private static final String DEFAULT_WALLPAPER = WallpaperGenerator.ARCTIC_FROST;
     private static ThemeModule instance;
 
     static {
@@ -122,17 +147,29 @@ public final class ThemeModule extends Module {
 
     private final ModeSetting preset = addSetting(new ModeSetting("Preset", 0, presetModeNames()));
     private final ModeSetting wallpaper =
-            addSetting(new ModeSetting("Wallpaper", 0, wallpaperModeNames()));
+            addSetting(new ModeSetting("Wallpaper", defaultWallpaperIndex(), wallpaperModeNames()));
     private final SliderSetting wallpaperOpacity =
             addSetting(new SliderSetting("Wallpaper Opacity", 0.0F, 1.0F, 0.85F, true, 0.01F));
     private final SliderSetting glassDim =
             addSetting(new SliderSetting("Glass Blur / Dim", 0.0F, 1.0F, 0.55F, true, 0.01F));
+    private final SliderSetting glassBlur =
+            addSetting(new SliderSetting("Glass Blur / Refraction", 0.0F, 1.0F, 0.65F, true, 0.01F));
+    private final ModeSetting material =
+            addSetting(new ModeSetting("Surface Material", 0, SurfaceMaterial.displayNames()));
+    private final SliderSetting sheenIntensity =
+            addSetting(new SliderSetting("Specular Sheen Intensity", 0.0F, 1.5F, 0.95F, false, 0.05F));
+    private final SliderSetting cornerRadius =
+            addSetting(new SliderSetting("Corner Radius", 4.0F, 26.0F, 16.0F, false, 1.0F));
+    private final SliderSetting borderThickness =
+            addSetting(new SliderSetting("Border Thickness", 0.5F, 3.0F, 1.0F, false, 0.1F));
     private final ModeSetting accentFlow =
             addSetting(new ModeSetting("Accent Flow", 1, Flow.displayNames()));
     private final ColorSetting primary =
             addSetting(new ColorSetting("Primary Color", Theme.DEFAULT_PRIMARY));
     private final ColorSetting secondary =
             addSetting(new ColorSetting("Secondary Color", Theme.DEFAULT_SECONDARY));
+    private final BooleanSetting vectorFont =
+            addSetting(new BooleanSetting("Vector Font", true));
     /** Theme-tinted glass veil; internal preset storage, hidden from the ClickGUI row list. */
     private final ColorSetting windowTint =
             addSetting(new ColorSetting("Window Tint", Theme.DEFAULT_WINDOW_TINT));
@@ -142,9 +179,10 @@ public final class ThemeModule extends Module {
 
     public ThemeModule() {
         super("Theme", Category.CLIENT,
-                "Wallpapers, frosted glass and animated accent presets for the whole client.", true);
+                "Wallpapers, Liquid Glass/Gold/Silver/Diamond materials and vector UI settings.", true);
         this.preset.setChangeListener(this::onPresetSelectionChanged);
         this.wallpaper.setChangeListener(this::onWallpaperSelectionChanged);
+        this.material.setChangeListener(this::onMaterialChanged);
         this.primary.setChangeListener(this::onColorEdited);
         this.secondary.setChangeListener(this::onColorEdited);
         instance = this;
@@ -210,6 +248,11 @@ public final class ThemeModule extends Module {
         return this.wallpaper;
     }
 
+    /** Active flagship surface material selected in the Theme settings. */
+    public SurfaceMaterial material() {
+        return SurfaceMaterial.byDisplayName(this.material.getValue());
+    }
+
     /** Live accent flow. */
     public Flow accentFlow() {
         Flow[] flows = Flow.values();
@@ -236,6 +279,31 @@ public final class ThemeModule extends Module {
     /** Frosted-glass dim depth as 0..1 (the slider shows it as 0%..100%). */
     public float glassDim() {
         return this.glassDim.getValue();
+    }
+
+    /** Glass blur / refraction strength as 0..1. */
+    public float glassBlur() {
+        return this.glassBlur.getValue();
+    }
+
+    /** Specular sheen multiplier (0..1.5). */
+    public float sheenIntensity() {
+        return this.sheenIntensity.getValue();
+    }
+
+    /** Corner radius in GUI pixels for major surfaces. */
+    public float cornerRadius() {
+        return this.cornerRadius.getValue();
+    }
+
+    /** Border thickness in GUI pixels for material panels. */
+    public float borderThickness() {
+        return this.borderThickness.getValue();
+    }
+
+    /** Whether the vector TrueType font atlas is active. */
+    public boolean vectorFont() {
+        return this.vectorFont.getValue();
     }
 
     /** Stable key of the selected wallpaper; falls back to the default art if missing. */
@@ -275,8 +343,8 @@ public final class ThemeModule extends Module {
     /* ---------------------------------------------------------------- selection */
 
     /**
-     * Applies a built-in preset (wallpaper, colours and window tint) or switches to the
-     * {@code Custom} swatch without changing the live values. Persists immediately.
+     * Applies a built-in preset (wallpaper, colours, window tint, material and sheen) or
+     * switches to the {@code Custom} swatch without changing the live values.
      */
     public void selectPreset(int index) {
         if (index < 0 || index >= PRESET_COUNT) {
@@ -311,6 +379,12 @@ public final class ThemeModule extends Module {
             this.primary.setColor(preset.getPrimary());
             this.secondary.setColor(preset.getSecondary());
             this.windowTint.setColor(preset.getWindowTint());
+            int materialIndex = this.material.getModes()
+                    .indexOf(preset.getMaterial().getDisplayName());
+            if (materialIndex >= 0) {
+                this.material.setIndexSilently(materialIndex);
+            }
+            this.sheenIntensity.setValue(preset.getSheen());
         } finally {
             this.applyingPreset = false;
         }
@@ -343,6 +417,14 @@ public final class ThemeModule extends Module {
         }
     }
 
+    /** Mixing a material with the current wallpaper/accents turns the theme into Custom. */
+    private void onMaterialChanged() {
+        if (this.applyingPreset || ConfigManager.isLoading()) {
+            return;
+        }
+        markCustom();
+    }
+
     /** A hand-edited colour makes the saved theme a custom palette. */
     private void onColorEdited() {
         if (this.applyingPreset || ConfigManager.isLoading()) {
@@ -373,5 +455,12 @@ public final class ThemeModule extends Module {
     private static String[] wallpaperModeNames() {
         List<String> names = ThemeTextureManager.displayNames();
         return names.toArray(new String[0]);
+    }
+
+    /** Index of the Liquid Glass preset wallpaper in the wallpaper selector. */
+    private static int defaultWallpaperIndex() {
+        int index = ThemeTextureManager.displayNames()
+                .indexOf(ThemeTextureManager.displayNameFor(DEFAULT_WALLPAPER));
+        return Math.max(0, index);
     }
 }

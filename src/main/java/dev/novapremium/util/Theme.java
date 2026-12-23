@@ -10,7 +10,8 @@ import net.minecraft.util.Util;
  * window tint and accent flow); this class is a pure read used by the ClickGUI, the main menu,
  * the startup screen, the HUD and the brand plates. It never mutates a setting or writes the
  * config, so it is safe to call from any render pass. When the module is missing every token
- * falls back to the Nova Premium default (Nova Gold), so no screen can ever lose its accent.
+ * falls back to the Nova Premium default (Liquid Glass material with the Liquid Glass accents),
+ * so no screen can ever lose its accent or surface material.
  * <p>
  * Accent flow: {@code Static} uses one solid accent, {@code Gradient} pairs the primary and
  * secondary colours, {@code Breathing} gently pulses their brightness in a sine wave and
@@ -22,12 +23,12 @@ import net.minecraft.util.Util;
  * picked opacity instead of replacing it.
  */
 public final class Theme {
-    /** Nova Premium default accent, Nova Gold ({@code #FFE5B84B}). */
-    public static final int DEFAULT_PRIMARY = ColorUtils.GOLD;
-    /** Deep amber-gold secondary accent ({@code #FFC69320}). */
-    public static final int DEFAULT_SECONDARY = ColorUtils.GOLD_DEEP;
-    /** Default theme-tinted glass veil ({@code #B80D0C0A}). */
-    public static final int DEFAULT_WINDOW_TINT = 0xB80D0C0A;
+    /** Liquid Glass default primary accent, frost white ({@code #FFE8F4FF}). */
+    public static final int DEFAULT_PRIMARY = 0xFFE8F4FF;
+    /** Liquid Glass default secondary accent, glacier blue ({@code #FF7CC4FF}). */
+    public static final int DEFAULT_SECONDARY = 0xFF7CC4FF;
+    /** Default theme-tinted glass veil ({@code #99101824}). */
+    public static final int DEFAULT_WINDOW_TINT = 0x99101824;
     /** Dark text drawn on bright accents such as Nova Gold and Phantom Noir. */
     public static final int ACCENT_TEXT_DARK = 0xFF0D0D10;
     /** White text drawn on darker accents such as Crimson Eclipse and Amethyst Void. */
@@ -38,6 +39,12 @@ public final class Theme {
      * text, and Crimson Eclipse and Amethyst Void on white text.
      */
     private static final float BRIGHT_ACCENT_LUMINANCE = 0.30F;
+    /** Default geometric shape tokens for the vector UI. */
+    public static final float DEFAULT_CORNER_RADIUS = 16.0F;
+    public static final float DEFAULT_BORDER_THICKNESS = 1.0F;
+    public static final float DEFAULT_SHEEN_INTENSITY = 0.90F;
+    public static final float DEFAULT_GLASS_BLUR = 0.65F;
+    public static final SurfaceMaterial DEFAULT_MATERIAL = SurfaceMaterial.LIQUID_GLASS;
 
     private Theme() {
     }
@@ -70,6 +77,50 @@ public final class Theme {
     public static int windowTint() {
         ThemeModule module = module();
         return module != null ? module.windowTintColor() : DEFAULT_WINDOW_TINT;
+    }
+
+    /* ------------------------------------------------------ material tokens */
+
+    /** Active flagship surface material; defaults to Liquid Glass before the module exists. */
+    public static SurfaceMaterial material() {
+        ThemeModule module = module();
+        return module != null ? module.material() : DEFAULT_MATERIAL;
+    }
+
+    /** Corner radius in GUI pixels for major surfaces. */
+    public static float cornerRadius() {
+        ThemeModule module = module();
+        return module != null ? module.cornerRadius() : DEFAULT_CORNER_RADIUS;
+    }
+
+    /** Border stroke thickness in GUI pixels for material panels. */
+    public static float borderThickness() {
+        ThemeModule module = module();
+        return module != null ? module.borderThickness() : DEFAULT_BORDER_THICKNESS;
+    }
+
+    /** Specular sheen multiplier applied to every material surface. */
+    public static float sheenIntensity() {
+        ThemeModule module = module();
+        return module != null ? module.sheenIntensity() : DEFAULT_SHEEN_INTENSITY;
+    }
+
+    /** Glass blur / refraction strength (0..1) for the backdrop sampler. */
+    public static float glassBlur() {
+        ThemeModule module = module();
+        return module != null ? module.glassBlur() : DEFAULT_GLASS_BLUR;
+    }
+
+    /** Whether custom UI draws with the vector TrueType atlas instead of the bitmap font. */
+    public static boolean vectorFont() {
+        ThemeModule module = module();
+        return module == null || module.vectorFont();
+    }
+
+    /** Stable key of the selected wallpaper. */
+    public static String wallpaperKey() {
+        ThemeModule module = module();
+        return module != null ? module.wallpaperKey() : WallpaperGenerator.OBSIDIAN_GOLD;
     }
 
     /* -------------------------------------------------------- live accents */

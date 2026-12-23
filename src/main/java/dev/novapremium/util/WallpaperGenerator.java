@@ -6,8 +6,9 @@ import java.util.Random;
 /**
  * Pure-Java procedural generators for the eight built-in Nova Premium wallpapers.
  * <p>
- * Every wallpaper is a {@code 1024x640} ARGB image built from deterministic value noise and
- * closed-form math only: no image files, no external libraries and no GPU work. The output is
+ * Every wallpaper is a high-DPI {@code 1920x1080} ARGB image built from deterministic multi-
+ * octave domain-warped value noise, subtle caustic filaments and closed-form math only: no
+ * image files, no external libraries and no GPU work. The output is
  * stable across runs, so the same seed always paints the same art, and a generator can run on
  * a background warm-up thread before the renderer ever asks for the texture.
  * <p>
@@ -15,8 +16,10 @@ import java.util.Random;
  * module cards and white text layered on top keep a strong contrast in every theme.
  */
 public final class WallpaperGenerator {
-    public static final int WIDTH = 1024;
-    public static final int HEIGHT = 640;
+    public static final int WIDTH = 1920;
+    public static final int HEIGHT = 1080;
+    /** Resolution scale relative to the original 1024-wide generator. */
+    private static final float RES_SCALE = WIDTH / 1024.0F;
 
     /** Built-in wallpaper keys in display order. */
     public static final String OBSIDIAN_GOLD = "obsidian_gold";
@@ -46,28 +49,60 @@ public final class WallpaperGenerator {
 
     /** Generates the ARGB pixel array for a built-in wallpaper; unknown keys fall back to Nova Gold. */
     public static int[] generate(String key) {
+        int[] pixels;
         if (CRIMSON_SMOKE.equals(key)) {
-            return crimsonSmoke();
+            pixels = crimsonSmoke();
+            applyCaustics(pixels, 0.070F, 17);
+        } else if (ARCTIC_FROST.equals(key)) {
+            pixels = arcticFrost();
+            applyCaustics(pixels, 0.095F, 31);
+        } else if (AMETHYST_NEBULA.equals(key)) {
+            pixels = amethystNebula();
+            applyCaustics(pixels, 0.080F, 47);
+        } else if (EMERALD_AURORA.equals(key)) {
+            pixels = emeraldAurora();
+            applyCaustics(pixels, 0.075F, 59);
+        } else if (CYBER_CARBON.equals(key)) {
+            pixels = cyberCarbon();
+            applyCaustics(pixels, 0.060F, 71);
+        } else if (SAKURA_DUSK.equals(key)) {
+            pixels = sakuraDusk();
+            applyCaustics(pixels, 0.060F, 83);
+        } else if (PURE_MATTE.equals(key)) {
+            pixels = pureMatte();
+        } else {
+            pixels = obsidianGold();
+            applyCaustics(pixels, 0.085F, 11);
         }
-        if (ARCTIC_FROST.equals(key)) {
-            return arcticFrost();
+        return pixels;
+    }
+
+    /**
+     * Subtle caustic filaments: thin warped light ridges layered over the domain-warped
+     * gradients. The filter stays low-contrast so the dark palettes keep their text contrast.
+     */
+    private static void applyCaustics(int[] pixels, float strength, int seed) {
+        for (int py = 0; py < HEIGHT; py++) {
+            float v = (py + 0.5F) / HEIGHT;
+            for (int px = 0; px < WIDTH; px++) {
+                float u = (px + 0.5F) / WIDTH;
+                float x = u * ASPECT;
+                float y = v;
+                float warpA = (float) Math.sin(y * 4.7F + seed * 0.37F + Math.sin(x * 3.1F + seed) * 1.7F);
+                float warpB = (float) Math.sin(x * 5.3F - seed * 0.23F + Math.cos(y * 2.9F - seed * 0.5F) * 1.5F);
+                float t1 = (x * 0.86F + y * 0.52F) * 5.1F + warpA * 1.15F;
+                float t2 = (x * 0.63F - y * 1.24F) * 4.3F + warpB * 1.25F;
+                float ridge1 = (float) Math.pow(Math.max(0.0F, 1.0F - Math.abs((float) Math.sin(t1 * PI))), 22.0F);
+                float ridge2 = (float) Math.pow(Math.max(0.0F, 1.0F - Math.abs((float) Math.sin(t2 * PI))), 28.0F);
+                float filament = clamp01(ridge1 * 0.65F + ridge2 * 0.45F) * strength
+                        * vignette(u, v, 0.32F);
+                if (filament < 0.003F) {
+                    continue;
+                }
+                // Cool-white caustic light with a faint aqua edge.
+                addPixel(pixels, px, py, filament * 0.62F, filament * 0.80F, filament * 0.95F);
+            }
         }
-        if (AMETHYST_NEBULA.equals(key)) {
-            return amethystNebula();
-        }
-        if (EMERALD_AURORA.equals(key)) {
-            return emeraldAurora();
-        }
-        if (CYBER_CARBON.equals(key)) {
-            return cyberCarbon();
-        }
-        if (SAKURA_DUSK.equals(key)) {
-            return sakuraDusk();
-        }
-        if (PURE_MATTE.equals(key)) {
-            return pureMatte();
-        }
-        return obsidianGold();
     }
 
     /* ------------------------------------------------------------ wallpapers */
@@ -125,7 +160,7 @@ public final class WallpaperGenerator {
                 blue += core * 0.18F;
 
                 // Sparse gold flecks inside the stone.
-                float fleck = valueNoise(px * 0.41F, py * 0.41F, 131);
+                float fleck = valueNoise(px * 0.41F / RES_SCALE, py * 0.41F / RES_SCALE, 131);
                 if (fleck > 0.955F) {
                     float amount = (fleck - 0.955F) / 0.045F;
                     red += amount * 0.42F;
@@ -393,7 +428,7 @@ public final class WallpaperGenerator {
     /** Precision diagonal woven carbon-fibre micro-pattern with a cyan/teal specular sheen. */
     private static int[] cyberCarbon() {
         int[] out = new int[WIDTH * HEIGHT];
-        float cell = 23.0F;
+        float cell = 23.0F * RES_SCALE;
         float cos = 0.70710677F;
         float sin = 0.70710677F;
         for (int py = 0; py < HEIGHT; py++) {
@@ -551,6 +586,7 @@ public final class WallpaperGenerator {
     /** Soft additive halo used for sparks, dust and tiny stars. */
     private static void addGlow(int[] pixels, float centerX, float centerY, float radius,
                                 float red, float green, float blue, float strength) {
+        radius *= RES_SCALE;
         int minX = Math.max(0, (int) Math.floor(centerX - radius * 2.0F));
         int maxX = Math.min(WIDTH - 1, (int) Math.ceil(centerX + radius * 2.0F));
         int minY = Math.max(0, (int) Math.floor(centerY - radius * 2.0F));
@@ -573,6 +609,7 @@ public final class WallpaperGenerator {
     /** Soft-edged bokeh disc with a slightly brighter rim. */
     private static void addDisc(int[] pixels, float centerX, float centerY, float radius,
                                 float red, float green, float blue, float strength) {
+        radius *= RES_SCALE;
         int minX = Math.max(0, (int) Math.floor(centerX - radius - 2.0F));
         int maxX = Math.min(WIDTH - 1, (int) Math.ceil(centerX + radius + 2.0F));
         int minY = Math.max(0, (int) Math.floor(centerY - radius - 2.0F));
@@ -597,6 +634,8 @@ public final class WallpaperGenerator {
     private static void addPetal(int[] pixels, float centerX, float centerY, float length,
                                  float thickness, float angle, float red, float green,
                                  float blue, float strength) {
+        length *= RES_SCALE;
+        thickness *= RES_SCALE;
         float cos = (float) Math.cos(angle);
         float sin = (float) Math.sin(angle);
         float bound = Math.max(length, thickness) + 2.0F;

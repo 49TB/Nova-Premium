@@ -32,31 +32,76 @@ public final class RenderUtils {
 
     /* ------------------------------------------------------------------ text */
 
+    /** Whether the vector TrueType atlas should be used for text drawing and measuring. */
+    private static boolean useVectorFont() {
+        return Theme.vectorFont() && VectorFontRenderer.isAvailable();
+    }
+
+    /** Width of {@code value} in GUI pixels, measured with the active text engine. */
+    public static float textWidth(TextRenderer textRenderer, String value) {
+        if (value == null || value.isEmpty()) {
+            return 0.0F;
+        }
+        if (useVectorFont()) {
+            return VectorFontRenderer.width(value, false);
+        }
+        return textRenderer == null ? value.length() * 6.0F : textRenderer.getWidth(value);
+    }
+
+    /** Width of bold {@code value} in GUI pixels, measured with the active text engine. */
+    public static float textWidthBold(TextRenderer textRenderer, String value) {
+        if (value == null || value.isEmpty()) {
+            return 0.0F;
+        }
+        if (useVectorFont()) {
+            return VectorFontRenderer.width(value, true);
+        }
+        return textRenderer == null ? value.length() * 6.0F
+                : textRenderer.getWidth(Text.literal(value).formatted(Formatting.BOLD));
+    }
+
     public static void text(DrawContext context, TextRenderer textRenderer, String value, float x, float y, int color, boolean shadow) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        if (useVectorFont()) {
+            VectorFontRenderer.draw(context, value, x, y, color, shadow, false);
+            return;
+        }
         context.drawText(textRenderer, Text.literal(value), Math.round(x), Math.round(y), color, shadow);
     }
 
     public static void textCentered(DrawContext context, TextRenderer textRenderer, String value, float centerX, float y, int color, boolean shadow) {
-        text(context, textRenderer, value, centerX - textRenderer.getWidth(value) / 2.0F, y, color, shadow);
+        text(context, textRenderer, value, centerX - textWidth(textRenderer, value) / 2.0F, y, color, shadow);
     }
 
     /** Draws bold text, used by the HUD cards for names, counts and status badges. */
     public static void boldText(DrawContext context, TextRenderer textRenderer, String value, float x, float y, int color, boolean shadow) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        if (useVectorFont()) {
+            VectorFontRenderer.draw(context, value, x, y, color, shadow, true);
+            return;
+        }
         context.drawText(textRenderer, Text.literal(value).formatted(Formatting.BOLD), Math.round(x), Math.round(y), color, shadow);
     }
 
     /** Pixel width of {@code value} drawn as bold text. */
     public static float boldWidth(TextRenderer textRenderer, String value) {
-        return textRenderer.getWidth(Text.literal(value).formatted(Formatting.BOLD));
+        return textWidthBold(textRenderer, value);
     }
 
     /** Truncates bold text with a trailing {@code ..} so it fits inside {@code maxWidth}. */
     public static String fitBold(TextRenderer textRenderer, String value, float maxWidth) {
-        if (maxWidth <= 0.0F) {
+        if (value == null || maxWidth <= 0.0F) {
             return "";
         }
         if (boldWidth(textRenderer, value) <= maxWidth) {
             return value;
+        }
+        if (useVectorFont()) {
+            return VectorFontRenderer.fit(value, maxWidth, true);
         }
         String ellipsis = "..";
         StringBuilder builder = new StringBuilder();
@@ -74,26 +119,33 @@ public final class RenderUtils {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(x, y);
         context.getMatrices().scale(scale, scale);
-        context.drawText(textRenderer, Text.literal(value), 0, 0, color, shadow);
+        if (useVectorFont()) {
+            VectorFontRenderer.draw(context, value, 0.0F, 0.0F, color, shadow, false);
+        } else {
+            context.drawText(textRenderer, Text.literal(value), 0, 0, color, shadow);
+        }
         context.getMatrices().popMatrix();
     }
 
     public static void scaledTextCentered(DrawContext context, TextRenderer textRenderer, String value, float centerX, float y, float scale, int color, boolean shadow) {
-        scaledText(context, textRenderer, value, centerX - textRenderer.getWidth(value) * scale / 2.0F, y, scale, color, shadow);
+        scaledText(context, textRenderer, value, centerX - textWidth(textRenderer, value) * scale / 2.0F, y, scale, color, shadow);
     }
 
     /** Truncates text with a trailing {@code ..} so it fits inside {@code maxWidth}. */
     public static String fit(TextRenderer textRenderer, String value, float maxWidth) {
-        if (maxWidth <= 0.0F) {
+        if (value == null || maxWidth <= 0.0F) {
             return "";
         }
-        if (textRenderer.getWidth(value) <= maxWidth) {
+        if (textWidth(textRenderer, value) <= maxWidth) {
             return value;
+        }
+        if (useVectorFont()) {
+            return VectorFontRenderer.fit(value, maxWidth, false);
         }
         String ellipsis = "..";
         StringBuilder builder = new StringBuilder();
         for (int i = 0; i < value.length(); i++) {
-            if (textRenderer.getWidth(builder.toString() + value.charAt(i) + ellipsis) > maxWidth) {
+            if (textWidth(textRenderer, builder.toString() + value.charAt(i) + ellipsis) > maxWidth) {
                 break;
             }
             builder.append(value.charAt(i));
@@ -103,8 +155,11 @@ public final class RenderUtils {
 
     /** Width of {@code value} when drawn with extra letter spacing. */
     public static int spacedWidth(TextRenderer textRenderer, String value, int spacing) {
-        if (value.isEmpty()) {
+        if (value == null || value.isEmpty()) {
             return 0;
+        }
+        if (useVectorFont()) {
+            return Math.round(VectorFontRenderer.spacedWidth(value, spacing));
         }
         int width = 0;
         for (int i = 0; i < value.length(); i++) {
@@ -115,6 +170,13 @@ public final class RenderUtils {
 
     /** Draws letter-spaced text, used for the small futuristic captions. */
     public static void spacedText(DrawContext context, TextRenderer textRenderer, String value, float x, float y, int spacing, int color, boolean shadow) {
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        if (useVectorFont()) {
+            VectorFontRenderer.drawSpaced(context, value, x, y, spacing, color, shadow);
+            return;
+        }
         float cursor = x;
         for (int i = 0; i < value.length(); i++) {
             String character = String.valueOf(value.charAt(i));
@@ -131,11 +193,10 @@ public final class RenderUtils {
      * is already sub-pixel anti-aliased; the title screen and ClickGUI get the shader.
      */
     private static boolean useSdf() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        return client != null
-                && (client.currentScreen instanceof TitleScreen
-                || client.currentScreen instanceof ClickGuiScreen
-                || client.currentScreen instanceof AccountManagerScreen);
+        // The custom SDF pipeline runs through the same GuiRenderState as screens and the HUD,
+        // so every Nova surface - title, ClickGUI, account manager, HUD editor, splash and
+        // in-game HUD widgets - gets the active material shader.
+        return MinecraftClient.getInstance() != null;
     }
 
     /** Anti-aliased rounded rectangle. Radius is clamped to half of the shorter side. */

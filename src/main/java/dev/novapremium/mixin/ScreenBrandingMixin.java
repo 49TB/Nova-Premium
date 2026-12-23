@@ -6,6 +6,7 @@ import dev.novapremium.gui.ClickGuiScreen;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.Logo;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -55,8 +56,8 @@ public abstract class ScreenBrandingMixin {
         String label = "Nova Premium";
         String version = "v" + NovaPremiumClient.VERSION;
         float logoWidth = Logo.widthFor(LOGO_HEIGHT);
-        float labelWidth = textRenderer.getWidth(label);
-        float versionWidth = textRenderer.getWidth(version);
+        float labelWidth = RenderUtils.textWidth(textRenderer, label);
+        float versionWidth = RenderUtils.textWidth(textRenderer, version);
         float plateWidth = 7.0F + logoWidth + 5.0F + labelWidth + 5.0F + versionWidth + 8.0F;
 
         int width = context.getScaledWindowWidth();
@@ -67,10 +68,10 @@ public abstract class ScreenBrandingMixin {
             return;
         }
 
-        RenderUtils.roundedRect(context, x, y, plateWidth, PLATE_HEIGHT, 6.0F,
-                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.94F));
-        RenderUtils.roundedBorder(context, x, y, plateWidth, PLATE_HEIGHT, 6.0F, 1.0F,
-                Theme.accentBorder(82));
+        SdfRenderer.panel(context, x, y, plateWidth, PLATE_HEIGHT,
+                Math.min(Theme.cornerRadius() * 0.5F, PLATE_HEIGHT / 2.0F), Theme.material(),
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.94F),
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.94F), 1.0F, true);
 
         Logo.draw(context, x + 7.0F, y + MathHelper.floor((PLATE_HEIGHT - LOGO_HEIGHT) / 2.0F),
                 LOGO_HEIGHT, 1.0F, false);

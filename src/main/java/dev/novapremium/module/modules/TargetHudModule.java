@@ -388,7 +388,7 @@ public final class TargetHudModule extends HudModule {
         float distance = editor ? 0.0F : mc.player.distanceTo(display);
         String distanceText = String.format(Locale.ROOT, "%.1fm", distance);
         RenderUtils.text(context, textRenderer, distanceText,
-                right - textRenderer.getWidth(distanceText), itemY + 1.0F,
+                right - RenderUtils.textWidth(textRenderer, distanceText), itemY + 1.0F,
                 fade(ColorUtils.rgba(0xCBD5E1, 235), smooth), true);
     }
 

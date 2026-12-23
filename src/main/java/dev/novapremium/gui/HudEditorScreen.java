@@ -7,6 +7,7 @@ import dev.novapremium.hud.HudModule;
 import dev.novapremium.module.Module;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -131,10 +132,10 @@ public final class HudEditorScreen extends Screen {
     private void drawStyleBar(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
         float y = this.height - 24.0F;
         float width = Math.min(this.width - 12.0F, 380.0F);
-        RenderUtils.roundedRect(context, 6.0F, y - 6.0F, width, 22.0F, 6.0F,
-                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.95F));
-        RenderUtils.roundedBorder(context, 6.0F, y - 6.0F, width, 22.0F, 6.0F, 1.0F,
-                Theme.border());
+        SdfRenderer.panel(context, 6.0F, y - 6.0F, width, 22.0F,
+                Math.min(Theme.cornerRadius() * 0.5F, 10.0F), Theme.material(),
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.95F),
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.95F), Theme.borderThickness(), true);
 
         RenderUtils.text(context, textRenderer, RenderUtils.fit(textRenderer, this.selected.getName(), 92.0F),
                 10.0F, y, 0xFFF2FBFF, false);
@@ -171,7 +172,7 @@ public final class HudEditorScreen extends Screen {
         RenderUtils.roundedBorder(context, x, y, width, 15.0F, 6.0F, 1.0F,
                 hover ? Theme.accentBorder(230) : Theme.border());
         RenderUtils.text(context, textRenderer, label,
-                x + (width - textRenderer.getWidth(label)) / 2.0F, y + 4.0F,
+                x + (width - RenderUtils.textWidth(textRenderer, label)) / 2.0F, y + 4.0F,
                 hover ? Theme.accentTextColor() : 0xFFE8E8F0, false);
     }
 
@@ -185,10 +186,7 @@ public final class HudEditorScreen extends Screen {
             return true;
         }
         if (mouseX >= this.resetX && mouseX < this.resetX + 48 && mouseY >= this.resetY && mouseY < this.resetY + 15) {
-            HudLayout.clear();
-            List<Module> modules = NovaPremiumClient.getModuleManager() == null
-                    ? List.of() : NovaPremiumClient.getModuleManager().getModules();
-            HudLayout.ensureDefaults(modules);
+            HudLayout.resetToCleanGrid(this.width, this.height);
             ConfigManager.save();
             return true;
         }

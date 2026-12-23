@@ -4,6 +4,7 @@ import dev.novapremium.util.Brand;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.Logo;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -111,10 +112,9 @@ public abstract class SplashOverlayMixin {
         RenderUtils.glow(context, barX, barY, barWidth, barHeight, 3.0F,
                 ColorUtils.scaleAlpha(Theme.glow(Math.round(28.0F + 20.0F * pulse)), fade),
                 5, 8.0F);
-        RenderUtils.roundedRect(context, barX, barY, barWidth, barHeight, 3.0F,
-                ColorUtils.scaleAlpha(Theme.sidebarBg(), fade));
-        RenderUtils.roundedBorder(context, barX, barY, barWidth, barHeight, 3.0F, 1.0F,
-                ColorUtils.scaleAlpha(Theme.border(), fade));
+        SdfRenderer.panel(context, barX, barY, barWidth, barHeight, barHeight / 2.0F,
+                Theme.material(), ColorUtils.scaleAlpha(Theme.sidebarBg(), fade),
+                ColorUtils.scaleAlpha(Theme.sidebarBg(), fade), 1.0F, true);
 
         float innerX = barX + 1.0F;
         float innerY = barY + 1.0F;
@@ -154,7 +154,8 @@ public abstract class SplashOverlayMixin {
 
         String minecraft = "Minecraft " + client.getGameVersion();
         RenderUtils.text(context, textRenderer, minecraft,
-                screenWidth - 10.0F - textRenderer.getWidth(minecraft), screenHeight - 18.0F,
+                screenWidth - 10.0F - RenderUtils.textWidth(textRenderer, minecraft),
+                screenHeight - 18.0F,
                 ColorUtils.scaleAlpha(ColorUtils.rgba(0x8994A3, 190), fade), false);
     }
 }

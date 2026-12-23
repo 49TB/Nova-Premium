@@ -2,6 +2,7 @@ package dev.novapremium.mixin;
 
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -73,25 +74,21 @@ public abstract class PressableWidgetMixin {
         } else {
             fill = highlighted ? Theme.cardHoverBg() : Theme.cardBg();
         }
-        RenderUtils.roundedRect(context, x, y, width, height, 4.5F, fill);
+        float radius = Math.min(Math.max(5.0F, Theme.cornerRadius() * 0.65F), height / 2.0F);
+        int fillRight = highlighted ? ColorUtils.lerp(fill, Theme.primary(), 0.14F) : fill;
+        // Material SDF surface: active Liquid Glass / Gold / Silver / Diamond with backdrop.
+        SdfRenderer.panel(context, x, y, width, height, radius, Theme.material(), fill, fillRight,
+                Theme.borderThickness(), true);
         if (enabled && highlighted) {
-            RenderUtils.roundedBorderGradient(context, x, y, width, height, 4.5F, 1.0F,
-                    Theme.left(180), Theme.right(180));
-        } else {
-            RenderUtils.roundedBorder(context, x, y, width, height, 4.5F, 1.0F,
-                    enabled ? Theme.border() : ColorUtils.scaleAlpha(Theme.border(), 0.6F));
-        }
-
-        if (enabled && highlighted) {
-            RenderUtils.glow(context, x, y, width, height, 4.5F,
+            RenderUtils.glow(context, x, y, width, height, radius,
                     Theme.glow(46), 4, 6.0F);
             RenderUtils.roundedRect(context, x + 2.0F, y + 4.0F, 2.0F, height - 8.0F, 1.0F,
                     Theme.primary(235));
         }
 
-        int labelWidth = textRenderer.getWidth(label);
+        float labelWidth = RenderUtils.textWidth(textRenderer, label.getString());
         int labelColor = !enabled ? 0xFF7C8899 : highlighted ? 0xFFFFFFFF : 0xFFE8E8F0;
-        context.drawText(textRenderer, label, x + (width - labelWidth) / 2, y + (height - 8) / 2,
-                labelColor, false);
+        RenderUtils.text(context, textRenderer, label.getString(),
+                x + (width - labelWidth) / 2.0F, y + (height - 8) / 2.0F, labelColor, false);
     }
 }

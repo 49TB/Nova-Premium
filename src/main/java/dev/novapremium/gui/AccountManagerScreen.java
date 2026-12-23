@@ -9,6 +9,7 @@ import dev.novapremium.account.SavedAccount;
 import dev.novapremium.util.Brand;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
@@ -234,10 +235,10 @@ public final class AccountManagerScreen extends Screen {
 
         RenderUtils.glow(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight, 14.0F,
                 Theme.primary(24), 4, 9.0F);
-        RenderUtils.roundedRect(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight, 13.0F,
-                ColorUtils.rgba(0x0B0B13, 246));
-        RenderUtils.roundedBorderGradient(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
-                13.0F, 1.0F, Theme.left(52), Theme.right(52));
+        // Material shell with live backdrop refraction behind the account modal.
+        SdfRenderer.panel(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
+                Math.min(Theme.cornerRadius(), 18.0F), Theme.material(),
+                ColorUtils.rgba(0x0B0B13, 246), Theme.sidebarBg(), Theme.borderThickness(), true);
         RenderUtils.hairline(context, this.panelX + 28.0F, this.panelY + 1.2F, this.panelWidth - 56.0F,
                 ColorUtils.rgba(0xFFFFFF, 30));
 
@@ -249,10 +250,9 @@ public final class AccountManagerScreen extends Screen {
         float backX = backX();
         float backY = backY();
         boolean backHover = isInside(mouseX, mouseY, backX, backY, BACK_WIDTH, BACK_HEIGHT);
-        RenderUtils.roundedRect(context, backX, backY, BACK_WIDTH, BACK_HEIGHT, 4.0F,
-                ColorUtils.rgba(0xFFFFFF, backHover ? 22 : 10));
-        RenderUtils.roundedBorder(context, backX, backY, BACK_WIDTH, BACK_HEIGHT, 4.0F, 1.0F,
-                Theme.primary(backHover ? 125 : 45));
+        SdfRenderer.panel(context, backX, backY, BACK_WIDTH, BACK_HEIGHT, 7.0F, Theme.material(),
+                ColorUtils.rgba(0xFFFFFF, backHover ? 26 : 12),
+                ColorUtils.rgba(0xFFFFFF, backHover ? 14 : 6), 1.0F, true);
         RenderUtils.textCentered(context, textRenderer, "Back", backX + BACK_WIDTH / 2.0F,
                 backY + 4.0F, backHover ? 0xFFFFFFFF : 0xFFC3D2E0, false);
 
@@ -274,7 +274,7 @@ public final class AccountManagerScreen extends Screen {
                 ColorUtils.rgba(0x5E6A7A, 220), false);
         String footer = Brand.FOOTER;
         RenderUtils.text(context, textRenderer, footer,
-                this.panelX + this.panelWidth - PADDING - textRenderer.getWidth(footer),
+                this.panelX + this.panelWidth - PADDING - RenderUtils.textWidth(textRenderer, footer),
                 this.panelY + this.panelHeight - 13.0F, ColorUtils.rgba(0x5E6A7A, 210), false);
     }
 
@@ -291,10 +291,8 @@ public final class AccountManagerScreen extends Screen {
         RenderUtils.spacedText(context, textRenderer, "ACTIVE ACCOUNT", this.leftX, this.contentTop + 6.0F,
                 1, ColorUtils.rgba(0x6C7787, 230), false);
 
-        RenderUtils.roundedRect(context, this.leftX, this.activeCardY, this.leftWidth, ACTIVE_CARD_HEIGHT,
-                8.0F, Theme.primary(16));
-        RenderUtils.roundedBorderGradient(context, this.leftX, this.activeCardY, this.leftWidth,
-                ACTIVE_CARD_HEIGHT, 8.0F, 1.0F, Theme.left(70), Theme.right(70));
+        SdfRenderer.panel(context, this.leftX, this.activeCardY, this.leftWidth, ACTIVE_CARD_HEIGHT,
+                10.0F, Theme.material(), Theme.primary(26), Theme.primary(12), 1.0F, true);
 
         PlayerSkinDrawer.draw(context, skinFor(active), Math.round(this.leftX + 10.0F),
                 Math.round(this.activeCardY + 14.0F), 32);
@@ -306,7 +304,7 @@ public final class AccountManagerScreen extends Screen {
                 textX, this.activeCardY + 10.0F, 0xFFF7FDFF, false);
 
         String badge = active.accountType().displayName();
-        float badgeWidth = textRenderer.getWidth(badge) + 10.0F;
+        float badgeWidth = RenderUtils.textWidth(textRenderer, badge) + 10.0F;
         RenderUtils.roundedRect(context, textX, this.activeCardY + 23.0F, badgeWidth, 11.0F, 3.0F,
                 Theme.primary(28));
         RenderUtils.roundedBorder(context, textX, this.activeCardY + 23.0F, badgeWidth, 11.0F, 3.0F,
@@ -326,7 +324,7 @@ public final class AccountManagerScreen extends Screen {
         if (!accounts.isEmpty()) {
             String count = String.valueOf(accounts.size());
             RenderUtils.text(context, textRenderer, count,
-                    this.leftX + this.leftWidth - textRenderer.getWidth(count), headerY,
+                    this.leftX + this.leftWidth - RenderUtils.textWidth(textRenderer, count), headerY,
                     ColorUtils.rgba(0x5E6A7A, 220), false);
         }
 
@@ -352,15 +350,15 @@ public final class AccountManagerScreen extends Screen {
                 boolean active = account.matches(liveUuid);
                 boolean hover = inList && isInside(mouseX, mouseY, this.listX, rowY, this.listWidth, ROW_HEIGHT);
                 if (active) {
-                    RenderUtils.roundedRect(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 6.0F,
-                            Theme.primary(hover ? 30 : 20));
-                    RenderUtils.roundedBorder(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 6.0F,
-                            1.0F, Theme.primary(75));
+                    SdfRenderer.panel(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
+                            Theme.material(), Theme.primary(hover ? 38 : 26), Theme.primary(14),
+                            1.0F, true);
                     RenderUtils.roundedRect(context, this.listX + 2.0F, rowY + 9.0F, 2.0F,
                             ROW_HEIGHT - 18.0F, 1.0F, Theme.primary(230));
                 } else {
-                    RenderUtils.roundedRect(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 6.0F,
-                            ColorUtils.rgba(0xFFFFFF, hover ? 12 : 6));
+                    SdfRenderer.panel(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
+                            Theme.material(), ColorUtils.rgba(0xFFFFFF, hover ? 14 : 7),
+                            ColorUtils.rgba(0xFFFFFF, hover ? 7 : 3), 0.5F, true);
                 }
 
                 PlayerSkinDrawer.draw(context, skinFor(account), Math.round(this.listX + 7.0F),
@@ -405,14 +403,12 @@ public final class AccountManagerScreen extends Screen {
             boolean active = this.mode == modes[index];
             boolean hover = isInside(mouseX, mouseY, x, this.tabsY, tabWidth, TAB_HEIGHT);
             if (active) {
-                RenderUtils.roundedRect(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 5.0F, Theme.primary(30));
-                RenderUtils.roundedBorder(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 5.0F, 1.0F,
-                        Theme.primary(95));
+                SdfRenderer.panel(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
+                        Theme.material(), Theme.primary(42), Theme.primary(22), 1.0F, true);
             } else {
-                RenderUtils.roundedRect(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 5.0F,
-                        ColorUtils.rgba(0xFFFFFF, hover ? 14 : 7));
-                RenderUtils.roundedBorder(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 5.0F, 1.0F,
-                        ColorUtils.rgba(0xFFFFFF, hover ? 28 : 14));
+                SdfRenderer.panel(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
+                        Theme.material(), ColorUtils.rgba(0xFFFFFF, hover ? 16 : 8),
+                        ColorUtils.rgba(0xFFFFFF, hover ? 8 : 4), 0.6F, true);
             }
             RenderUtils.textCentered(context, textRenderer, modes[index].label, x + tabWidth / 2.0F,
                     this.tabsY + 5.0F, active ? Theme.primary(245)
@@ -459,10 +455,14 @@ public final class AccountManagerScreen extends Screen {
         float height = widget.getHeight() + FIELD_INSET * 2.0F;
         boolean focused = widget.isFocused();
         boolean hover = isInside(mouseX, mouseY, x, y, width, height);
-        RenderUtils.roundedRect(context, x, y, width, height, 5.0F,
-                ColorUtils.rgba(0xFFFFFF, focused ? 16 : hover ? 13 : 8));
-        RenderUtils.roundedBorderGradient(context, x, y, width, height, 5.0F, 1.0F,
-                Theme.left(focused ? 155 : 42), Theme.right(focused ? 155 : 42));
+                SdfRenderer.panel(context, x, y, width, height, 8.0F, Theme.material(),
+                ColorUtils.rgba(0xFFFFFF, focused ? 20 : hover ? 15 : 9),
+                ColorUtils.rgba(0xFFFFFF, focused ? 10 : 5),
+                focused ? Math.max(1.5F, Theme.borderThickness()) : 1.0F, true);
+        if (focused) {
+            RenderUtils.roundedBorderGradient(context, x, y, width, height, 8.0F, 1.0F,
+                    Theme.left(155), Theme.right(155));
+        }
 
         if (!widget.isVisible()) {
             return;
@@ -553,12 +553,11 @@ public final class AccountManagerScreen extends Screen {
     private void drawActionButton(DrawContext context, TextRenderer textRenderer, float x, float y, float width,
                                   float height, String label, int mouseX, int mouseY, boolean enabled) {
         boolean hover = enabled && isInside(mouseX, mouseY, x, y, width, height);
-        RenderUtils.roundedHorizontalGradient(context, x, y, width, height, 5.0F,
-                Theme.left(enabled ? (hover ? 72 : 42) : 12),
-                Theme.right(enabled ? (hover ? 72 : 42) : 12));
-        RenderUtils.roundedBorderGradient(context, x, y, width, height, 5.0F, 1.0F,
-                Theme.left(enabled ? (hover ? 175 : 95) : 26),
-                Theme.right(enabled ? (hover ? 175 : 95) : 26));
+        SdfRenderer.panel(context, x, y, width, height, Math.min(9.0F, height / 2.0F),
+                Theme.material(),
+                Theme.left(enabled ? (hover ? 96 : 56) : 14),
+                Theme.right(enabled ? (hover ? 96 : 56) : 14),
+                enabled ? Math.max(1.2F, Theme.borderThickness()) : 0.8F, true);
         RenderUtils.textCentered(context, textRenderer, label, x + width / 2.0F, y + 6.0F,
                 enabled ? (hover ? 0xFFFFFFFF : Theme.primary(245)) : ColorUtils.rgba(0x6C7787, 220),
                 false);

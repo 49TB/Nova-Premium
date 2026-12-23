@@ -22,6 +22,8 @@
     "MinecraftClientAccessor",
     "MouseMixin",
     "MultiplayerScreenMixin",
+    "NovaGuiRendererMixin",
+    "RenderPassImplMixin",
     "MultiplayerServerListWidgetMixin",
     "PlayerEntityRendererMixin",
     "PlayerListHudMixin",

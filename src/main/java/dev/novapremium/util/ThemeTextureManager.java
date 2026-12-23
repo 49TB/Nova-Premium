@@ -40,9 +40,10 @@ import java.util.stream.Stream;
  * <p>
  * It owns two families of wallpapers:
  * <ul>
- *     <li>the eight built-in procedural HD images from {@link WallpaperGenerator}, generated
- *     once (warmed on a background thread at startup, or on demand if the renderer asks
- *     earlier); and</li>
+ *     <li>the eight built-in procedural 1920x1080 HD images from {@link WallpaperGenerator},
+ *     generated once (warmed on a background thread at startup, or on demand if the
+ *     renderer asks earlier), plus a 256x144 blurred backdrop copy for the SDF glass
+ *     refraction sampler; and</li>
  *     <li>custom user images placed in {@code config/nova-premium/themes/} ({@code .png},
  *     {@code .jpg} or {@code .jpeg}), scanned at startup and whenever the Theme settings page
  *     is opened or the Refresh Custom Wallpapers button is pressed.</li>
@@ -71,6 +72,31 @@ public final class ThemeTextureManager {
     private static final int CACHE_SCALE = 2;
     /** Upper bound for cached preview textures; the window texture is replaced in place. */
     private static final int MAX_CACHED_TEXTURES = 96;
+    /** Size of the blurred, downsampled backdrop texture sampled by the SDF material shader. */
+    private static final int BACKDROP_WIDTH = 256;
+    private static final int BACKDROP_HEIGHT = 144;
+    private static final Map<String, Identifier> BACKDROP_IDS = new HashMap<>();
+    /** LRU cache of blurred backdrop textures, keyed by wallpaper key. */
+    private static final LinkedHashMap<String, NativeImageBackedTexture> BACKDROPS =
+            new LinkedHashMap<>(8, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, NativeImageBackedTexture> eldest) {
+                    if (size() <= 8) {
+                        return false;
+                    }
+                    try {
+                        MinecraftClient client = MinecraftClient.getInstance();
+                        if (client != null) {
+                            client.getTextureManager().destroyTexture(
+                                    BACKDROP_IDS.remove(eldest.getKey()));
+                        }
+                    } catch (Exception exception) {
+                        NovaPremiumClient.LOGGER.debug("Could not release backdrop texture");
+                    }
+                    return true;
+                }
+            };
+    private static NativeImageBackedTexture fallbackBackdrop;
     /** File extensions accepted in the custom themes folder. */
     private static final Set<String> IMAGE_EXTENSIONS = Set.of("png", "jpg", "jpeg");
 
@@ -219,6 +245,142 @@ public final class ThemeTextureManager {
     /** The folder custom wallpapers are read from: {@code config/nova-premium/themes/}. */
     public static Path themesDirectory() {
         return FabricLoader.getInstance().getConfigDir().resolve("nova-premium").resolve("themes");
+    }
+
+    /* -------------------------------------------------------------- backdrop */
+
+    /**
+     * Returns a downsampled and blurred copy of the selected wallpaper, 256x144 with linear
+     * filtering, so the SDF Liquid Glass and Diamond materials refract real background pixels.
+     * Returns {@code null} while the procedural wallpaper is still being generated.
+     */
+    public static NativeImageBackedTexture backdropTexture(String wallpaperKey) {
+        ensureInitialized();
+        String key = wallpaperKey;
+        if (key == null || !WallpaperGenerator.isBuiltIn(key) && !key.startsWith(CUSTOM_PREFIX)) {
+            key = WallpaperGenerator.OBSIDIAN_GOLD;
+        }
+        NativeImageBackedTexture cached = BACKDROPS.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        Source source = sourceFor(key);
+        if (source == null && !WallpaperGenerator.OBSIDIAN_GOLD.equals(key)) {
+            key = WallpaperGenerator.OBSIDIAN_GOLD;
+            cached = BACKDROPS.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            source = sourceFor(key);
+        }
+        if (source == null) {
+            return null;
+        }
+        int[] small = downsampleBackdrop(source);
+        blurBackdrop(small);
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) {
+            return null;
+        }
+        NativeImage image = new NativeImage(BACKDROP_WIDTH, BACKDROP_HEIGHT, false);
+        for (int y = 0; y < BACKDROP_HEIGHT; y++) {
+            int row = y * BACKDROP_WIDTH;
+            for (int x = 0; x < BACKDROP_WIDTH; x++) {
+                image.setColorArgb(x, y, small[row + x]);
+            }
+        }
+        Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID,
+                "theme/backdrop/" + TEXTURE_SERIAL.incrementAndGet());
+        NativeImageBackedTexture texture = new LinearTexture(image);
+        client.getTextureManager().registerTexture(identifier, texture);
+        BACKDROPS.put(key, texture);
+        BACKDROP_IDS.put(key, identifier);
+        return texture;
+    }
+
+    /** 1x1 dark fallback backdrop so the sampler is always bound to a valid texture. */
+    public static NativeImageBackedTexture fallbackBackdrop() {
+        if (fallbackBackdrop != null) {
+            return fallbackBackdrop;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null) {
+            return null;
+        }
+        NativeImage image = new NativeImage(1, 1, false);
+        image.setColorArgb(0, 0, 0xFF10141C);
+        Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID, "theme/backdrop/fallback");
+        fallbackBackdrop = new LinearTexture(image);
+        client.getTextureManager().registerTexture(identifier, fallbackBackdrop);
+        return fallbackBackdrop;
+    }
+
+    /** Aspect-fills the wallpaper into the 256x144 backdrop with four bilinear taps per pixel. */
+    private static int[] downsampleBackdrop(Source source) {
+        int[] output = new int[BACKDROP_WIDTH * BACKDROP_HEIGHT];
+        float scale = Math.max(BACKDROP_WIDTH / (float) source.width,
+                BACKDROP_HEIGHT / (float) source.height);
+        float visibleWidth = BACKDROP_WIDTH / scale;
+        float visibleHeight = BACKDROP_HEIGHT / scale;
+        float originX = (source.width - visibleWidth) * 0.5F;
+        float originY = (source.height - visibleHeight) * 0.5F;
+        for (int y = 0; y < BACKDROP_HEIGHT; y++) {
+            for (int x = 0; x < BACKDROP_WIDTH; x++) {
+                int red = 0;
+                int green = 0;
+                int blue = 0;
+                for (int sy = 0; sy < 2; sy++) {
+                    for (int sx = 0; sx < 2; sx++) {
+                        float sampleX = originX + (x + 0.25F + sx * 0.5F) / scale - 0.5F;
+                        float sampleY = originY + (y + 0.25F + sy * 0.5F) / scale - 0.5F;
+                        int argb = sampleBilinear(source, sampleX, sampleY);
+                        red += argb >>> 16 & 0xFF;
+                        green += argb >>> 8 & 0xFF;
+                        blue += argb & 0xFF;
+                    }
+                }
+                output[y * BACKDROP_WIDTH + x] = 0xFF000000 | (red / 4) << 16
+                        | (green / 4) << 8 | blue / 4;
+            }
+        }
+        return output;
+    }
+
+    /** One separable 3x3 box-blur pass over the low-resolution backdrop. */
+    private static void blurBackdrop(int[] pixels) {
+        int[] scratch = new int[pixels.length];
+        for (int y = 0; y < BACKDROP_HEIGHT; y++) {
+            for (int x = 0; x < BACKDROP_WIDTH; x++) {
+                int red = 0;
+                int green = 0;
+                int blue = 0;
+                for (int dx = -1; dx <= 1; dx++) {
+                    int sx = clamp(x + dx, 0, BACKDROP_WIDTH - 1);
+                    int argb = pixels[y * BACKDROP_WIDTH + sx];
+                    red += argb >>> 16 & 0xFF;
+                    green += argb >>> 8 & 0xFF;
+                    blue += argb & 0xFF;
+                }
+                scratch[y * BACKDROP_WIDTH + x] = 0xFF000000 | (red / 3) << 16
+                        | (green / 3) << 8 | blue / 3;
+            }
+        }
+        for (int y = 0; y < BACKDROP_HEIGHT; y++) {
+            for (int x = 0; x < BACKDROP_WIDTH; x++) {
+                int red = 0;
+                int green = 0;
+                int blue = 0;
+                for (int dy = -1; dy <= 1; dy++) {
+                    int sy = clamp(y + dy, 0, BACKDROP_HEIGHT - 1);
+                    int argb = scratch[sy * BACKDROP_WIDTH + x];
+                    red += argb >>> 16 & 0xFF;
+                    green += argb >>> 8 & 0xFF;
+                    blue += argb & 0xFF;
+                }
+                pixels[y * BACKDROP_WIDTH + x] = 0xFF000000 | (red / 3) << 16
+                        | (green / 3) << 8 | blue / 3;
+            }
+        }
     }
 
     /* ---------------------------------------------------------------- drawing */

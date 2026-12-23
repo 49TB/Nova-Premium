@@ -5,7 +5,9 @@ import dev.novapremium.module.Module;
 import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.module.setting.ColorSetting;
 import dev.novapremium.module.setting.TextSetting;
+import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -81,7 +83,7 @@ public abstract class HudModule extends Module {
         int content = getContentWidth();
         if (this.showLabel.getValue() && mc.textRenderer != null) {
             String label = this.labelText.getValue().isEmpty() ? getName() : this.labelText.getValue();
-            content = Math.max(content, mc.textRenderer.getWidth(label));
+            content = Math.max(content, (int) Math.ceil(RenderUtils.textWidth(mc.textRenderer, label)));
         }
         return content + PADDING * 2;
     }
@@ -129,10 +131,14 @@ public abstract class HudModule extends Module {
             return;
         }
         if (this.showBackground.getValue()) {
-            RenderUtils.roundedRect(context, x, y, getWidth(), getHeight(), 3.5F, getPanelColor());
-            // Hairline border tinted by the active theme accent so HUD plates follow the theme.
-            RenderUtils.roundedBorder(context, x, y, getWidth(), getHeight(), 3.5F, 1.0F,
-                    Theme.withAlpha(Theme.primary(), 36));
+            // Material SDF plate: the active Liquid Glass / Gold / Silver / Diamond shader
+            // with backdrop refraction, a per-theme corner radius and material border stroke.
+            int fill = getPanelColor();
+            int highlight = ColorUtils.lerp(fill, Theme.primary(), 0.10F);
+            float radius = Math.min(Math.max(4.0F, Theme.cornerRadius() * 0.45F),
+                    Math.min(getWidth(), getHeight()) / 2.0F);
+            SdfRenderer.panel(context, x, y, getWidth(), getHeight(), radius, Theme.material(),
+                    fill, highlight, 1.0F, true);
         }
 
         int contentY = y + PADDING;
@@ -155,6 +161,6 @@ public abstract class HudModule extends Module {
 
     /** Baseline width helper so content sizes stay stable even without a player. */
     protected static int widthOf(String text) {
-        return mc.textRenderer.getWidth(text);
+        return (int) Math.ceil(RenderUtils.textWidth(mc.textRenderer, text));
     }
 }
