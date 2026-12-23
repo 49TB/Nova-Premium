@@ -53,6 +53,12 @@ public abstract class PressableWidgetMixin {
         if (textRenderer == null) {
             return;
         }
+        // Only replace the vanilla plate when the SDF material pipeline is usable; before
+        // the shader loader applies Nova's shaders (or if the driver rejects them) the
+        // vanilla button stays visible instead of being cancelled into an empty plate.
+        if (!SdfRenderer.isReady()) {
+            return;
+        }
 
         ci.cancel();
 

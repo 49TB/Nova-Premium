@@ -98,7 +98,7 @@ float hash21(vec2 p) {
 
 /* ----------------------------- Liquid Glass ----------------------------- */
 
-vec3 shadeGlass(vec2 p, vec2 uv, vec3 base, vec3 grad, float dist, float fresnel,
+vec3 shadeGlass(vec2 p, vec2 uv, vec3 base, vec2 grad, float dist, float fresnel,
                 float sheen, float time, vec3 backdrop, bool useBackdrop) {
     // Subtle caustic filaments drifting through the glass.
     float caus1 = sin(p.x * 0.085 + p.y * 0.055 + time * 0.75
@@ -137,7 +137,7 @@ vec3 shadeGlass(vec2 p, vec2 uv, vec3 base, vec3 grad, float dist, float fresnel
 
 /* ------------------------------ Liquid Gold ----------------------------- */
 
-vec3 shadeGold(vec2 p, vec2 local, vec2 size, vec3 base, vec3 grad, float dist,
+vec3 shadeGold(vec2 p, vec2 local, vec2 size, vec3 base, vec2 grad, float dist,
                float fresnel, float sheen, float time) {
     // Anisotropic brushed/molten wave bands flowing across the surface.
     float flow = sin((p.x * 0.075 + p.y * 0.115) + time * 1.15
@@ -171,7 +171,7 @@ vec3 shadeGold(vec2 p, vec2 local, vec2 size, vec3 base, vec3 grad, float dist,
 
 /* ----------------------------- Liquid Silver ---------------------------- */
 
-vec3 shadeSilver(vec2 p, vec3 base, vec3 grad, float dist, float fresnel, float sheen,
+vec3 shadeSilver(vec2 p, vec3 base, vec2 grad, float dist, float fresnel, float sheen,
                  float time) {
     // High-contrast liquid chrome with mercury wave distortion.
     float wave = sin(p.x * 0.065 + p.y * 0.045 + time * 0.95
@@ -201,7 +201,7 @@ vec3 shadeSilver(vec2 p, vec3 base, vec3 grad, float dist, float fresnel, float 
 
 /* -------------------------------- Diamond ------------------------------- */
 
-vec3 shadeDiamond(vec2 p, vec2 uv, vec3 base, vec3 grad, float dist, float fresnel,
+vec3 shadeDiamond(vec2 p, vec2 uv, vec3 base, vec2 grad, float dist, float fresnel,
                   float sheen, float time, vec3 backdrop, bool useBackdrop) {
     // Faceted crystalline interior: folded triangular facets with hard value steps.
     vec2 cell = floor(p / 18.0);
@@ -249,7 +249,7 @@ vec3 shadeDiamond(vec2 p, vec2 uv, vec3 base, vec3 grad, float dist, float fresn
 
 /* ------------------------------ Border stroke --------------------------- */
 
-vec3 shadeBorder(int material, vec3 base, vec3 grad, float fresnel, float sheen, float time) {
+vec3 shadeBorder(int material, vec3 base, vec2 grad, float fresnel, float sheen, float time) {
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
     float sweep = 0.5 + 0.5 * sin((grad.x + grad.y) * 2.4 + time * 0.8);
@@ -329,7 +329,7 @@ void main() {
     } else if (uMaterial == 2) {
         surface = shadeSilver(p, base, grad, dist, fresnel, sheen, uTime);
     } else if (uMaterial == 3) {
-        surface = shadeDiamond(p, vLocal, vScreenUv, base, grad, dist, fresnel, sheen, uTime,
+        surface = shadeDiamond(p, vScreenUv, base, grad, dist, fresnel, sheen, uTime,
                 backdrop, wantsBackdrop);
     } else {
         surface = shadeGlass(p, vScreenUv, base, grad, dist, fresnel, sheen, uTime, backdrop,

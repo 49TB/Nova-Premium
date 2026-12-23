@@ -5,13 +5,16 @@ import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.novapremium.NovaPremiumClient;
 import dev.novapremium.mixin.DrawContextAccessor;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
@@ -45,6 +48,13 @@ import java.nio.ByteBuffer;
  * draw call, so per-element uniforms cannot be changed between quads. The frame-level
  * backdrop sampler ({@code uBackdrop}) is bound to a downsampled, blurred copy of the active
  * wallpaper so glass and diamond refract real background pixels.
+ * <p>
+ * 1.21.11 applies shader sources near the end of a resource reload, after the splash overlay
+ * and title screen have already rendered their first frames. {@link #isReady()} gates every
+ * SDF call on the shader loader having Nova's sources, so those early frames use the vanilla
+ * quad path instead of requesting an uncompiled pipeline. Backdrop textures are resolved in
+ * {@link #prepareFrame()} before any render pass opens, because creating a texture inside
+ * the draw hook would upload while a render pass is recording and abort the frame.
  */
 public final class SdfRenderer {
     /** Size is encoded in quarter-pixels; 15 bits cover screens up to 8191 GUI pixels. */
@@ -54,6 +64,9 @@ public final class SdfRenderer {
     /** The padded quad extends past the shape so outer anti-aliasing fragments are shaded. */
     private static final float PAD = 1.5F;
     private static final float GLOBAL_SOFTNESS = 0.55F;
+    /** Shader resource id shared by the vertex and fragment stages. */
+    private static final Identifier SHADER_ID = Identifier.of(NovaPremiumClient.MOD_ID,
+            "core/sdf_rounded_rect");
 
     /** Flags packed into the Normal.z meta channel. */
     private static final int FLAG_BORDER_ONLY = 1;
@@ -72,8 +85,8 @@ public final class SdfRenderer {
 
     private static final RenderPipeline PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.of(NovaPremiumClient.MOD_ID, "pipeline/sdf_rounded_rect"))
-            .withVertexShader(Identifier.of(NovaPremiumClient.MOD_ID, "core/sdf_rounded_rect"))
-            .withFragmentShader(Identifier.of(NovaPremiumClient.MOD_ID, "core/sdf_rounded_rect"))
+            .withVertexShader(SHADER_ID)
+            .withFragmentShader(SHADER_ID)
             .withVertexFormat(SDF_FORMAT, VertexFormat.DrawMode.QUADS)
             .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
             .withUniform("Projection", UniformType.UNIFORM_BUFFER)
@@ -87,6 +100,8 @@ public final class SdfRenderer {
 
     private static DynamicUniformStorage<FrameUniforms> uniformStorage;
     private static GpuBufferSlice frameSlice;
+    /** Backdrop resolved before the GUI render pass opens; never created inside bindPass. */
+    private static AbstractTexture frameBackdrop;
     private static boolean backdropAvailable;
 
     private SdfRenderer() {
@@ -94,6 +109,38 @@ public final class SdfRenderer {
 
     public static RenderPipeline pipeline() {
         return PIPELINE;
+    }
+
+    /**
+     * Whether the 1.21.11 shader loader has already applied Nova's SDF shader sources.
+     * The splash overlay and title screen can render before the initial resource reload
+     * finishes, when the shader definitions map is still empty; requesting the custom
+     * pipeline then fails with "Couldn't find source". Callers keep the vanilla quad path
+     * until both stages are registered so the first SDF draw always compiles cleanly.
+     */
+    public static boolean isReady() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || !RenderSystem.isOnRenderThread()) {
+            return false;
+        }
+        try {
+            ShaderLoader shaderLoader = client.getShaderLoader();
+            if (shaderLoader == null
+                    || shaderLoader.getSource(SHADER_ID, ShaderType.VERTEX) == null
+                    || shaderLoader.getSource(SHADER_ID, ShaderType.FRAGMENT) == null) {
+                return false;
+            }
+            // Compile (and cache) the pipeline once the shader sources exist, and only use
+            // the SDF path when the driver accepted the GLSL. On a driver that rejects the
+            // shaders, callers keep the CPU path instead of submitting an invalid pipeline.
+            // The backend clears this cache on every resource reload, so edited shaders are
+            // picked up after F3+T automatically.
+            return RenderSystem.getDevice()
+                    .precompilePipeline(PIPELINE, shaderLoader::getSource)
+                    .isValid();
+        } catch (RuntimeException exception) {
+            return false;
+        }
     }
 
     /* ------------------------------------------------------------- frame UBO */
@@ -104,17 +151,39 @@ public final class SdfRenderer {
             if (uniformStorage == null) {
                 uniformStorage = new DynamicUniformStorage<>("Nova SDF UBO", 32, 2);
             }
+            MinecraftClient client = MinecraftClient.getInstance();
             int screenWidth = 854;
             int screenHeight = 480;
-            if (net.minecraft.client.MinecraftClient.getInstance() != null
-                    && net.minecraft.client.MinecraftClient.getInstance().getWindow() != null) {
-                screenWidth = net.minecraft.client.MinecraftClient.getInstance().getWindow()
-                        .getScaledWidth();
-                screenHeight = net.minecraft.client.MinecraftClient.getInstance().getWindow()
-                        .getScaledHeight();
+            if (client != null && client.getWindow() != null) {
+                screenWidth = client.getWindow().getScaledWidth();
+                screenHeight = client.getWindow().getScaledHeight();
             }
             float time = (Util.getMeasuringTimeMs() % 3_600_000L) / 1000.0F;
-            backdropAvailable = ThemeTextureManager.backdropTexture(Theme.wallpaperKey()) != null;
+
+            // Resolve the refractive backdrop here, before GuiRenderer opens any render pass.
+            // Creating or registering a NativeImageBackedTexture uploads pixels through the
+            // command encoder, which is illegal while a render pass is open; the draw hook
+            // (bindPass) must only reuse the textures resolved in this method.
+            AbstractTexture backdrop = null;
+            boolean hasWallpaperBackdrop = false;
+            try {
+                backdrop = ThemeTextureManager.backdropTexture(Theme.wallpaperKey());
+                hasWallpaperBackdrop = backdrop != null;
+            } catch (RuntimeException exception) {
+                NovaPremiumClient.LOGGER.debug("SDF wallpaper backdrop unavailable: {}",
+                        exception.getMessage());
+            }
+            if (backdrop == null) {
+                try {
+                    backdrop = ThemeTextureManager.fallbackBackdrop();
+                } catch (RuntimeException exception) {
+                    NovaPremiumClient.LOGGER.debug("SDF fallback backdrop unavailable: {}",
+                            exception.getMessage());
+                }
+            }
+            frameBackdrop = backdrop;
+            backdropAvailable = hasWallpaperBackdrop;
+
             FrameUniforms uniforms = new FrameUniforms(
                     screenWidth, screenHeight, time, Math.max(0.0F, Theme.sheenIntensity()),
                     GLOBAL_SOFTNESS, Math.max(0.0F, Theme.glassBlur()),
@@ -125,6 +194,7 @@ public final class SdfRenderer {
             NovaPremiumClient.LOGGER.debug("SDF frame uniform upload skipped: {}",
                     exception.getMessage());
             frameSlice = null;
+            frameBackdrop = null;
         }
     }
 
@@ -135,12 +205,20 @@ public final class SdfRenderer {
             return;
         }
         pass.setUniform("SdfGlobals", slice);
-        AbstractTexture backdrop = ThemeTextureManager.backdropTexture(Theme.wallpaperKey());
-        if (backdrop == null) {
-            backdrop = ThemeTextureManager.fallbackBackdrop();
-        }
-        if (backdrop != null && backdrop.getGlTextureView() != null && backdrop.getSampler() != null) {
-            pass.bindTexture("uBackdrop", backdrop.getGlTextureView(), backdrop.getSampler());
+        // Only bind the texture prepared before the render pass opened. Creating textures
+        // here would throw "Close the existing render pass before performing additional
+        // commands" and crash the client. The shader skips sampling when uHasBackdrop is 0,
+        // so simply omitting the bind is safe if no texture could be prepared.
+        AbstractTexture backdrop = frameBackdrop;
+        if (backdrop != null && backdrop.getGlTextureView() != null
+                && backdrop.getSampler() != null) {
+            try {
+                pass.bindTexture("uBackdrop", backdrop.getGlTextureView(),
+                        backdrop.getSampler());
+            } catch (RuntimeException exception) {
+                NovaPremiumClient.LOGGER.debug("SDF backdrop bind skipped: {}",
+                        exception.getMessage());
+            }
         }
     }
 
@@ -258,7 +336,8 @@ public final class SdfRenderer {
                                float rTL, float rTR, float rBR, float rBL, float thickness,
                                int leftColor, int rightColor, SurfaceMaterial material,
                                float sheen, boolean borderOnly, boolean backdrop) {
-        if (width <= 0.0F || height <= 0.0F || !(context instanceof DrawContextAccessor accessor)) {
+        if (width <= 0.0F || height <= 0.0F || !isReady()
+                || !(context instanceof DrawContextAccessor accessor)) {
             return;
         }
         ScreenRect scissor = context instanceof ScissorProvider provider

@@ -15,13 +15,14 @@ import org.joml.Matrix3x2fStack;
  * Drawing helpers built on {@link DrawContext}, so they work in the HUD, in screens and on
  * top of the splash overlay.
  * <p>
- * On the title screen and in the ClickGUI, rounded shapes are delegated to
- * {@link SdfRenderer}: a single quad per shape, an exact float-precision rounded-box SDF and
- * a {@code fwidth}/{@code smoothstep} feather, so edges are anti-aliased at the sub-pixel
- * level at any GUI scale. The CPU path below is the fallback used by the splash overlay and
- * the in-game HUD: it cuts each rounded corner into horizontal bands and emits them on a
- * quarter-pixel grid with coverage-derived alpha, so those surfaces stay smooth without a
- * shader while the renderer is not ready.
+ * Rounded shapes are delegated to {@link SdfRenderer} whenever the 1.21.11 shader loader has
+ * applied Nova's SDF shaders and the driver compiled the pipeline: a single quad per shape,
+ * an exact float-precision rounded-box SDF and a {@code fwidth}/{@code smoothstep} feather,
+ * so edges are anti-aliased at the sub-pixel level at any GUI scale and every surface uses
+ * the active material. Until the shaders are ready (early startup frames, a resource reload
+ * or a rejected shader), the CPU path below takes over: it cuts each rounded corner into
+ * horizontal bands and emits them on a quarter-pixel grid with coverage-derived alpha, so the
+ * UI stays smooth without a custom pipeline.
  */
 public final class RenderUtils {
     /** Geometry is emitted on a quarter-pixel grid. */
@@ -188,15 +189,14 @@ public final class RenderUtils {
     /* --------------------------------------------------------------- shapes */
 
     /**
-     * Whether the branded screens should use the GPU SDF path. The splash screen and the
-     * in-game HUD render before/without a screen and keep the CPU rasteriser, whose output
-     * is already sub-pixel anti-aliased; the title screen and ClickGUI get the shader.
+     * Whether Nova surfaces should use the GPU SDF material pipeline. Gated on the shader
+     * loader having applied Nova's SDF sources: the splash overlay and title screen render
+     * before the initial resource reload finishes, and requesting the custom pipeline before
+     * its sources exist fails to compile. Those early frames, and any failed shader load,
+     * use the CPU rounded-rect rasteriser instead.
      */
     private static boolean useSdf() {
-        // The custom SDF pipeline runs through the same GuiRenderState as screens and the HUD,
-        // so every Nova surface - title, ClickGUI, account manager, HUD editor, splash and
-        // in-game HUD widgets - gets the active material shader.
-        return MinecraftClient.getInstance() != null;
+        return MinecraftClient.getInstance() != null && SdfRenderer.isReady();
     }
 
     /** Anti-aliased rounded rectangle. Radius is clamped to half of the shorter side. */

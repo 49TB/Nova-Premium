@@ -279,7 +279,7 @@ public final class ThemeTextureManager {
         int[] small = downsampleBackdrop(source);
         blurBackdrop(small);
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null) {
+        if (client == null || client.getTextureManager() == null) {
             return null;
         }
         NativeImage image = new NativeImage(BACKDROP_WIDTH, BACKDROP_HEIGHT, false);
@@ -291,8 +291,10 @@ public final class ThemeTextureManager {
         }
         Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID,
                 "theme/backdrop/" + TEXTURE_SERIAL.incrementAndGet());
-        NativeImageBackedTexture texture = new LinearTexture(image);
-        client.getTextureManager().registerTexture(identifier, texture);
+        NativeImageBackedTexture texture = registerLinearTexture(identifier, image);
+        if (texture == null) {
+            return null;
+        }
         BACKDROPS.put(key, texture);
         BACKDROP_IDS.put(key, identifier);
         return texture;
@@ -303,16 +305,55 @@ public final class ThemeTextureManager {
         if (fallbackBackdrop != null) {
             return fallbackBackdrop;
         }
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null) {
+        NativeImage image = new NativeImage(1, 1, false);
+        try {
+            image.setColorArgb(0, 0, 0xFF10141C);
+        } catch (RuntimeException exception) {
+            image.close();
+            NovaPremiumClient.LOGGER.debug("Could not fill SDF fallback backdrop: {}",
+                    exception.getMessage());
             return null;
         }
-        NativeImage image = new NativeImage(1, 1, false);
-        image.setColorArgb(0, 0, 0xFF10141C);
         Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID, "theme/backdrop/fallback");
-        fallbackBackdrop = new LinearTexture(image);
-        client.getTextureManager().registerTexture(identifier, fallbackBackdrop);
+        fallbackBackdrop = registerLinearTexture(identifier, image);
         return fallbackBackdrop;
+    }
+
+    /**
+     * Creates a linear-filtered texture from {@code image} and registers it. Native-image
+     * textures upload through the command encoder in their constructor, so callers must run
+     * outside an open render pass. Any GL or texture-manager failure is contained and logged;
+     * {@code null} means nothing was registered.
+     */
+    private static NativeImageBackedTexture registerLinearTexture(Identifier identifier,
+                                                                  NativeImage image) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getTextureManager() == null) {
+            image.close();
+            return null;
+        }
+        NativeImageBackedTexture texture;
+        try {
+            texture = new LinearTexture(image);
+        } catch (RuntimeException exception) {
+            image.close();
+            NovaPremiumClient.LOGGER.debug("Could not create texture {}: {}", identifier,
+                    exception.getMessage());
+            return null;
+        }
+        try {
+            client.getTextureManager().registerTexture(identifier, texture);
+        } catch (RuntimeException exception) {
+            try {
+                texture.close();
+            } catch (RuntimeException ignored) {
+                // Nothing else can be released safely.
+            }
+            NovaPremiumClient.LOGGER.debug("Could not register texture {}: {}", identifier,
+                    exception.getMessage());
+            return null;
+        }
+        return texture;
     }
 
     /** Aspect-fills the wallpaper into the 256x144 backdrop with four bilinear taps per pixel. */
@@ -793,10 +834,6 @@ public final class ThemeTextureManager {
     /* -------------------------------------------------------------- textures */
 
     private static Identifier createTexture(int[] pixels, int width, int height) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client == null) {
-            return null;
-        }
         NativeImage image = new NativeImage(width, height, false);
         for (int y = 0; y < height; y++) {
             int row = y * width;
@@ -806,9 +843,7 @@ public final class ThemeTextureManager {
         }
         Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID,
                 "theme/cache/" + TEXTURE_SERIAL.incrementAndGet());
-        TextureManager textures = client.getTextureManager();
-        textures.registerTexture(identifier, new LinearTexture(image));
-        return identifier;
+        return registerLinearTexture(identifier, image) == null ? null : identifier;
     }
 
     private static void destroyTextureQuietly(Identifier identifier) {

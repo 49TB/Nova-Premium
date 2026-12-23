@@ -1,5 +1,6 @@
 package dev.novapremium.util;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.novapremium.NovaPremiumClient;
@@ -65,6 +66,12 @@ public final class VectorFontRenderer {
     private static boolean failed;
     private static Atlas regular;
     private static Atlas bold;
+
+    static {
+        // Must run before any java.awt class initialises. The atlas is rasterised offscreen,
+        // so AWT never needs a window and must not try to open one inside the game.
+        System.setProperty("java.awt.headless", "true");
+    }
 
     private VectorFontRenderer() {
     }
@@ -235,8 +242,15 @@ public final class VectorFontRenderer {
         if (initialised) {
             return;
         }
+        // Only build the AWT metrics atlas on the render thread during a real frame.
+        // Measuring done during mod initialisation or on worker threads keeps the vanilla
+        // fallback width; the atlas appears lazily on the first rendered frame.
+        if (!RenderSystem.isOnRenderThread()) {
+            return;
+        }
         initialised = true;
         try {
+            System.setProperty("java.awt.headless", "true");
             baseFont = loadBaseFont();
             regular = new Atlas(Font.PLAIN, "font/vector_regular_6a3d");
             bold = new Atlas(Font.BOLD, "font/vector_bold_6a3d");
@@ -350,7 +364,13 @@ public final class VectorFontRenderer {
             if (glyph != null) {
                 return glyph;
             }
-            glyph = bake(codePoint);
+            try {
+                glyph = bake(codePoint);
+            } catch (Throwable throwable) {
+                // One malformed glyph must never break text rendering; keep its advance so
+                // the following characters stay in place, and draw nothing for it.
+                glyph = new Glyph(0, 0, 0, 0, 0, 0, EM_SIZE * OVERSAMPLE * 0.6F);
+            }
             this.glyphs.put(codePoint, glyph);
             return glyph;
         }
@@ -415,6 +435,9 @@ public final class VectorFontRenderer {
 
         /** Creates and registers the GPU atlas on first draw, then uploads new glyphs. */
         boolean ensureUploaded() {
+            if (!RenderSystem.isOnRenderThread()) {
+                return false;
+            }
             if (this.texture == null) {
                 MinecraftClient client = MinecraftClient.getInstance();
                 if (client == null || client.getTextureManager() == null) {
