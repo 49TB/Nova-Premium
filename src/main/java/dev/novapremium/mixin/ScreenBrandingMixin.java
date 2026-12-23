@@ -78,8 +78,8 @@ public abstract class ScreenBrandingMixin {
 
         float textY = y + (PLATE_HEIGHT - 8.0F) / 2.0F;
         float labelX = x + 7.0F + logoWidth + 5.0F;
-        RenderUtils.text(context, textRenderer, label, labelX, textY, 0xFFF2FBFF, false);
+        RenderUtils.text(context, textRenderer, label, labelX, textY, 0xFFF4F6FA, true);
         RenderUtils.text(context, textRenderer, version, labelX + labelWidth + 5.0F, textY,
-                Theme.primary(175), false);
+                0xFFA8B2C1, true);
     }
 }

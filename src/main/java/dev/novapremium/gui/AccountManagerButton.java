@@ -2,6 +2,7 @@ package dev.novapremium.gui;
 
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.SdfRenderer;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
@@ -53,16 +54,16 @@ public final class AccountManagerButton extends ClickableWidget {
         boolean hover = isMouseOver(mouseX, mouseY);
         var textRenderer = MinecraftClient.getInstance().textRenderer;
 
-        RenderUtils.roundedRect(context, x, y, WIDTH, HEIGHT, 5.0F,
-                ColorUtils.rgba(0x0B0E15, hover ? 238 : 206));
-        RenderUtils.roundedBorderGradient(context, x, y, WIDTH, HEIGHT, 5.0F, 1.0F,
-                Theme.left(hover ? 190 : 88), Theme.right(hover ? 190 : 88));
+        // Same dark frosted panel base + metallic specular rim as the ClickGUI and the modal.
+        SdfRenderer.panel(context, x, y, WIDTH, HEIGHT, 5.0F, Theme.material(),
+                ColorUtils.rgba(0x0A0C12, hover ? 238 : 210),
+                ColorUtils.rgba(0x0D1018, hover ? 222 : 195), 1.0F, true);
         if (hover) {
-            RenderUtils.glow(context, x, y, WIDTH, HEIGHT, 5.0F, Theme.primary(38), 3, 5.0F);
+            RenderUtils.glow(context, x, y, WIDTH, HEIGHT, 5.0F, Theme.primary(46), 3, 5.0F);
         }
         RenderUtils.circle(context, x + 9.0F, y + HEIGHT / 2.0F, 2.0F, Theme.primary(240));
         RenderUtils.text(context, textRenderer, "Account Manager", x + 15.0F, y + 5.0F,
-                hover ? 0xFFFFFFFF : 0xFFDCE8F5, false);
+                hover ? 0xFFFFFFFF : 0xFFF4F6FA, true);
     }
 
     @Override

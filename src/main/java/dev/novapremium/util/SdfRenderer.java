@@ -71,6 +71,8 @@ public final class SdfRenderer {
     /** Flags packed into the Normal.z meta channel. */
     private static final int FLAG_BORDER_ONLY = 1;
     private static final int FLAG_BACKDROP = 2;
+    /** Marks a material panel: the shader gives it a deep dark base and a bright metal rim. */
+    private static final int FLAG_PANEL = 4;
 
     /** Custom vertex format adds a float LineWidth attribute carrying four corner radii. */
     private static final VertexFormat SDF_FORMAT = VertexFormat.builder()
@@ -234,7 +236,7 @@ public final class SdfRenderer {
     public static void rect(DrawContext context, float x, float y, float width, float height,
                             float radius, int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius, 0.0F,
-                color, color, resolve(material), 1.0F, false, false);
+                color, color, resolve(material), 1.0F, false, false, false);
     }
 
     /** Fills a rounded rectangle whose left and right edges carry different colors. */
@@ -248,7 +250,7 @@ public final class SdfRenderer {
                                 float radius, int leftColor, int rightColor,
                                 SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius, 0.0F,
-                leftColor, rightColor, resolve(material), 1.0F, false, false);
+                leftColor, rightColor, resolve(material), 1.0F, false, false, false);
     }
 
     /** Draws an anti-aliased rounded outline of {@code thickness} inside the rectangle edge. */
@@ -261,7 +263,8 @@ public final class SdfRenderer {
     public static void border(DrawContext context, float x, float y, float width, float height,
                               float radius, float thickness, int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
-                Math.max(1.0F, thickness), color, color, resolve(material), 1.0F, true, false);
+                Math.max(1.0F, thickness), color, color, resolve(material), 1.0F, true, false,
+                false);
     }
 
     /** Draws a rounded outline whose ring fades from {@code leftColor} to {@code rightColor}. */
@@ -277,7 +280,7 @@ public final class SdfRenderer {
                                       int leftColor, int rightColor, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(1.0F, thickness), leftColor, rightColor, resolve(material), 1.0F, true,
-                false);
+                false, false);
     }
 
     /**
@@ -289,7 +292,7 @@ public final class SdfRenderer {
                              float borderWidth, boolean backdrop) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material), 1.0F, false,
-                backdrop);
+                backdrop, true);
     }
 
     /** Material panel with one fill color. */
@@ -307,7 +310,7 @@ public final class SdfRenderer {
                                   float sheen) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material),
-                Math.max(0.0F, Math.min(1.0F, sheen)), false, backdrop);
+                Math.max(0.0F, Math.min(1.0F, sheen)), false, backdrop, false);
     }
 
     /** Material panel with per-corner radii (top-left, top-right, bottom-right, bottom-left). */
@@ -317,7 +320,7 @@ public final class SdfRenderer {
                                     float borderWidth, boolean backdrop) {
         submit(context, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material), 1.0F, false,
-                backdrop);
+                backdrop, true);
     }
 
     /** Rounded rectangle with independent corner radii, using the active material. */
@@ -325,7 +328,7 @@ public final class SdfRenderer {
                                    float topLeft, float topRight, float bottomRight, float bottomLeft,
                                    int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, 0.0F,
-                color, color, resolve(material), 1.0F, false, false);
+                color, color, resolve(material), 1.0F, false, false, false);
     }
 
     private static SurfaceMaterial resolve(SurfaceMaterial material) {
@@ -335,7 +338,7 @@ public final class SdfRenderer {
     private static void submit(DrawContext context, float x, float y, float width, float height,
                                float rTL, float rTR, float rBR, float rBL, float thickness,
                                int leftColor, int rightColor, SurfaceMaterial material,
-                               float sheen, boolean borderOnly, boolean backdrop) {
+                               float sheen, boolean borderOnly, boolean backdrop, boolean panel) {
         if (width <= 0.0F || height <= 0.0F || !isReady()
                 || !(context instanceof DrawContextAccessor accessor)) {
             return;
@@ -345,7 +348,8 @@ public final class SdfRenderer {
         if (scissor != null && (scissor.width() <= 0 || scissor.height() <= 0)) {
             return;
         }
-        int flags = (borderOnly ? FLAG_BORDER_ONLY : 0) | (backdrop ? FLAG_BACKDROP : 0);
+        int flags = (borderOnly ? FLAG_BORDER_ONLY : 0) | (backdrop ? FLAG_BACKDROP : 0)
+                | (panel ? FLAG_PANEL : 0);
         GuiRenderState state = accessor.nova$state();
         Matrix3x2f pose = new Matrix3x2f(context.getMatrices());
         state.addSimpleElement(new Element(pose, x, y, width, height, rTL, rTR, rBR, rBL,
