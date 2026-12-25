@@ -13,7 +13,7 @@ import net.minecraft.util.math.MathHelper;
  * or spacing change in the client's identity only has to be made once.
  */
 public final class Brand {
-    /** Bottom-corner branding, e.g. {@code Nova Premium v2.7.2}. */
+    /** Bottom-corner branding, e.g. {@code Nova Premium v2.7.1}. */
     public static final String FOOTER = "Nova Premium v" + NovaPremiumClient.VERSION;
 
     /** The startup/home screen subtitle, exactly as the client is named. */
@@ -92,11 +92,11 @@ public final class Brand {
         if (fade <= 0.004F) {
             return;
         }
-        int caption = ColorUtils.lerp(ColorUtils.rgba(0xA8B2C1, 255),
-                Theme.withAlpha(0xFFF4F6FA, 255), 0.30F);
+        int caption = ColorUtils.lerp(ColorUtils.rgba(0x9AA7B8, 200),
+                Theme.withAlpha(Theme.primary(), 220), 0.55F);
         RenderUtils.spacedText(context, textRenderer, TAGLINE,
                 centerX - RenderUtils.spacedWidth(textRenderer, TAGLINE, TAGLINE_SPACING) / 2.0F,
                 y, TAGLINE_SPACING,
-                ColorUtils.scaleAlpha(caption, fade), true);
+                ColorUtils.scaleAlpha(caption, fade), false);
     }
 }

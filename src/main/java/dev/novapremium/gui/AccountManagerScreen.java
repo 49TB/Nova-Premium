@@ -70,9 +70,7 @@ public final class AccountManagerScreen extends Screen {
 
     private static final int COLOR_SUCCESS = 0xFF7BE0A3;
     private static final int COLOR_ERROR = 0xFFFF7A90;
-    private static final int COLOR_MUTED = 0xFFA8B2C1;
-    private static final int TEXT_PRIMARY = 0xFFF4F6FA;
-    private static final int TEXT_SECONDARY = 0xFFA8B2C1;
+    private static final int COLOR_MUTED = 0xFF8B95A6;
 
     private enum Mode {
         OFFLINE("Offline"),
@@ -92,7 +90,7 @@ public final class AccountManagerScreen extends Screen {
 
     private Mode mode = Mode.OFFLINE;
     private String status = "Choose a login method to switch accounts.";
-    private int statusColor = ColorUtils.rgba(0xA8B2C1, 255);
+    private int statusColor = ColorUtils.rgba(0x8B95A6, 230);
     private boolean sessionBusy;
 
     private float scroll;
@@ -131,9 +129,9 @@ public final class AccountManagerScreen extends Screen {
                 Math.round(FIELD_HEIGHT), Text.literal(placeholder));
         widget.setMaxLength(maxLength);
         widget.setDrawsBackground(false);
-        widget.setTextShadow(true);
-        widget.setEditableColor(TEXT_PRIMARY);
-        widget.setUneditableColor(TEXT_SECONDARY);
+        widget.setTextShadow(false);
+        widget.setEditableColor(0xFFF2FBFF);
+        widget.setUneditableColor(0xFF6C7787);
         widget.setPlaceholder(Text.literal(placeholder));
         return widget;
     }
@@ -166,8 +164,8 @@ public final class AccountManagerScreen extends Screen {
     /* ---------------------------------------------------------------- layout */
 
     private void layout() {
-        float availableWidth = Math.max(1.0F, this.width - 32.0F);
-        float availableHeight = Math.max(1.0F, this.height - 32.0F);
+        float availableWidth = Math.max(320.0F, this.width - 20.0F);
+        float availableHeight = Math.max(230.0F, this.height - 20.0F);
         this.panelWidth = Math.min(PANEL_MAX_WIDTH, availableWidth);
         this.panelHeight = Math.min(PANEL_MAX_HEIGHT, availableHeight);
         this.panelX = (this.width - this.panelWidth) / 2.0F;
@@ -233,7 +231,7 @@ public final class AccountManagerScreen extends Screen {
 
     private void renderChrome(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         TextRenderer textRenderer = this.client.textRenderer;
-        context.fill(0, 0, this.width, this.height, ColorUtils.rgba(0x040508, 140));
+        context.fill(0, 0, this.width, this.height, ColorUtils.rgba(0x04040A, 130));
 
         RenderUtils.glow(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight, 14.0F,
                 Theme.primary(24), 4, 9.0F);
@@ -245,7 +243,7 @@ public final class AccountManagerScreen extends Screen {
                 ColorUtils.rgba(0xFFFFFF, 30));
 
         RenderUtils.text(context, textRenderer, "Account Manager", this.panelX + PADDING + 2.0F,
-                this.panelY + 10.0F, TEXT_PRIMARY, true);
+                this.panelY + 10.0F, 0xFFF7FDFF, false);
         RenderUtils.roundedHorizontalGradient(context, this.panelX + PADDING + 2.0F, this.panelY + 23.0F,
                 14.0F, 1.5F, 0.75F, Theme.left(220), Theme.right(220));
 
@@ -256,7 +254,7 @@ public final class AccountManagerScreen extends Screen {
                 ColorUtils.rgba(0xFFFFFF, backHover ? 26 : 12),
                 ColorUtils.rgba(0xFFFFFF, backHover ? 14 : 6), 1.0F, true);
         RenderUtils.textCentered(context, textRenderer, "Back", backX + BACK_WIDTH / 2.0F,
-                backY + 4.0F, backHover ? 0xFFFFFFFF : TEXT_PRIMARY, true);
+                backY + 4.0F, backHover ? 0xFFFFFFFF : 0xFFC3D2E0, false);
 
         RenderUtils.hairline(context, this.panelX + 8.0F, this.panelY + HEADER_HEIGHT - 1.0F,
                 this.panelWidth - 16.0F, ColorUtils.rgba(0xFFFFFF, 16));
@@ -273,11 +271,11 @@ public final class AccountManagerScreen extends Screen {
 
         RenderUtils.text(context, textRenderer, "Tokens stay local in config/nova-premium/accounts.json",
                 this.panelX + PADDING, this.panelY + this.panelHeight - 13.0F,
-                0xFF93A0B4, true);
+                ColorUtils.rgba(0x5E6A7A, 220), false);
         String footer = Brand.FOOTER;
         RenderUtils.text(context, textRenderer, footer,
                 this.panelX + this.panelWidth - PADDING - RenderUtils.textWidth(textRenderer, footer),
-                this.panelY + this.panelHeight - 13.0F, 0xFF93A0B4, true);
+                this.panelY + this.panelHeight - 13.0F, ColorUtils.rgba(0x5E6A7A, 210), false);
     }
 
     private float backX() {
@@ -291,7 +289,7 @@ public final class AccountManagerScreen extends Screen {
     private void renderActiveAccount(DrawContext context, TextRenderer textRenderer) {
         SavedAccount active = liveAccount();
         RenderUtils.spacedText(context, textRenderer, "ACTIVE ACCOUNT", this.leftX, this.contentTop + 6.0F,
-                1, TEXT_SECONDARY, true);
+                1, ColorUtils.rgba(0x6C7787, 230), false);
 
         SdfRenderer.panel(context, this.leftX, this.activeCardY, this.leftWidth, ACTIVE_CARD_HEIGHT,
                 10.0F, Theme.material(), Theme.primary(26), Theme.primary(12), 1.0F, true);
@@ -303,7 +301,7 @@ public final class AccountManagerScreen extends Screen {
         float nameWidth = Math.max(20.0F, this.leftWidth - 58.0F);
         RenderUtils.text(context, textRenderer,
                 RenderUtils.fit(textRenderer, active.getUsername(), nameWidth),
-                textX, this.activeCardY + 10.0F, TEXT_PRIMARY, true);
+                textX, this.activeCardY + 10.0F, 0xFFF7FDFF, false);
 
         String badge = active.accountType().displayName();
         float badgeWidth = RenderUtils.textWidth(textRenderer, badge) + 10.0F;
@@ -312,22 +310,22 @@ public final class AccountManagerScreen extends Screen {
         RenderUtils.roundedBorder(context, textX, this.activeCardY + 23.0F, badgeWidth, 11.0F, 3.0F,
                 1.0F, Theme.primary(75));
         RenderUtils.text(context, textRenderer, badge, textX + 5.0F, this.activeCardY + 25.0F,
-                TEXT_PRIMARY, true);
+                Theme.primary(240), false);
 
         RenderUtils.text(context, textRenderer, "UUID " + active.shortUuid(), textX,
-                this.activeCardY + 40.0F, TEXT_SECONDARY, true);
+                this.activeCardY + 40.0F, ColorUtils.rgba(0x6C7787, 220), false);
     }
 
     private void renderSavedList(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
         List<SavedAccount> accounts = AccountManager.get().accounts();
         float headerY = this.listY - 11.0F;
         RenderUtils.spacedText(context, textRenderer, "SAVED ACCOUNTS", this.leftX, headerY, 1,
-                TEXT_SECONDARY, true);
+                ColorUtils.rgba(0x6C7787, 230), false);
         if (!accounts.isEmpty()) {
             String count = String.valueOf(accounts.size());
             RenderUtils.text(context, textRenderer, count,
                     this.leftX + this.leftWidth - RenderUtils.textWidth(textRenderer, count), headerY,
-                    TEXT_SECONDARY, true);
+                    ColorUtils.rgba(0x5E6A7A, 220), false);
         }
 
         RenderUtils.roundedRect(context, this.listX - 2.0F, this.listY - 2.0F,
@@ -339,7 +337,7 @@ public final class AccountManagerScreen extends Screen {
         if (accounts.isEmpty()) {
             RenderUtils.textCentered(context, textRenderer, "No saved accounts yet",
                     this.listX + this.listWidth / 2.0F, this.listY + 12.0F,
-                    TEXT_SECONDARY, true);
+                    ColorUtils.rgba(0x6C7787, 220), false);
         } else {
             UUID liveUuid = this.client.getSession().getUuidOrNull();
             boolean inList = isInside(mouseX, mouseY, this.listX, this.listY, this.listWidth, this.listHeight);
@@ -370,15 +368,15 @@ public final class AccountManagerScreen extends Screen {
                 float deleteX = this.listX + this.listWidth - 18.0F;
                 RenderUtils.text(context, textRenderer,
                         RenderUtils.fit(textRenderer, account.getUsername(), deleteX - nameX - 2.0F),
-                        nameX, rowY + 4.0F, active ? TEXT_PRIMARY : 0xFFE6EDF5, true);
+                        nameX, rowY + 4.0F, active ? 0xFFF7FDFF : 0xFFD7E3F0, false);
                 RenderUtils.text(context, textRenderer, account.accountType().displayName(),
-                        nameX, rowY + 15.0F, TEXT_SECONDARY, true);
+                        nameX, rowY + 15.0F, ColorUtils.rgba(0x6C7787, 220), false);
 
                 boolean deleteHover = inList && isInside(mouseX, mouseY, deleteX, rowY + 8.0F, 12.0F, 12.0F);
                 RenderUtils.roundedRect(context, deleteX, rowY + 8.0F, 12.0F, 12.0F, 3.0F,
                         deleteHover ? ColorUtils.rgba(0xFF4D6A, 40) : ColorUtils.rgba(0xFFFFFF, 6));
                 RenderUtils.textCentered(context, textRenderer, "x", deleteX + 6.0F, rowY + 10.0F,
-                        deleteHover ? 0xFFFF8A9C : TEXT_SECONDARY, true);
+                        deleteHover ? 0xFFFF8A9C : ColorUtils.rgba(0x7C8797, 220), false);
             }
         }
 
@@ -413,7 +411,8 @@ public final class AccountManagerScreen extends Screen {
                         ColorUtils.rgba(0xFFFFFF, hover ? 8 : 4), 0.6F, true);
             }
             RenderUtils.textCentered(context, textRenderer, modes[index].label, x + tabWidth / 2.0F,
-                    this.tabsY + 5.0F, active || hover ? TEXT_PRIMARY : TEXT_SECONDARY, true);
+                    this.tabsY + 5.0F, active ? Theme.primary(245)
+                            : ColorUtils.rgba(hover ? 0xDCE8F5 : 0x8B95A6, 230), false);
         }
     }
 
@@ -421,10 +420,8 @@ public final class AccountManagerScreen extends Screen {
                                float deltaTicks) {
         drawField(context, textRenderer, this.offlineName, "Username", this.formTop, mouseX, mouseY, deltaTicks);
         RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer,
-                        "A local name for offline-mode servers. No account is verified.",
-                        this.rightWidth),
-                this.rightX, this.formTop + 39.0F, TEXT_SECONDARY, true);
+                "A local name for offline-mode servers. No account is verified.",
+                this.rightX, this.formTop + 39.0F, ColorUtils.rgba(0x6C7787, 210), false);
     }
 
     private void renderSession(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY,
@@ -432,14 +429,11 @@ public final class AccountManagerScreen extends Screen {
         drawField(context, textRenderer, this.sessionToken, "Access Token", this.formTop, mouseX, mouseY,
                 deltaTicks);
         RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer,
-                        "Paste any Minecraft access token. Your username and UUID",
-                        this.rightWidth),
-                this.rightX, this.formTop + 39.0F, TEXT_SECONDARY, true);
+                "Paste any Minecraft access token. Your username and UUID",
+                this.rightX, this.formTop + 39.0F, ColorUtils.rgba(0x6C7787, 210), false);
         RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer, "are fetched from Mojang when you log in.",
-                        this.rightWidth),
-                this.rightX, this.formTop + 50.0F, TEXT_SECONDARY, true);
+                "are fetched from Mojang when you log in.",
+                this.rightX, this.formTop + 50.0F, ColorUtils.rgba(0x6C7787, 210), false);
     }
 
     /**
@@ -453,7 +447,7 @@ public final class AccountManagerScreen extends Screen {
     private void drawField(DrawContext context, TextRenderer textRenderer, TextFieldWidget widget, String label,
                            float labelY, int mouseX, int mouseY, float deltaTicks) {
         RenderUtils.text(context, textRenderer, label, this.rightX, labelY,
-                TEXT_SECONDARY, true);
+                ColorUtils.rgba(0x8B95A6, 235), false);
 
         float x = widget.getX() - FIELD_INSET;
         float y = widget.getY() - FIELD_INSET;
@@ -483,39 +477,41 @@ public final class AccountManagerScreen extends Screen {
     }
 
     private void renderMicrosoft(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
-        SdfRenderer.panel(context, this.rightX, this.formTop, this.rightWidth, 56.0F, 7.0F,
-                Theme.material(), ColorUtils.rgba(0x0A0C12, 220),
-                ColorUtils.rgba(0x0D1018, 205), 1.0F, true);
+        RenderUtils.roundedRect(context, this.rightX, this.formTop, this.rightWidth, 56.0F, 7.0F,
+                Theme.primary(10));
+        RenderUtils.roundedBorder(context, this.rightX, this.formTop, this.rightWidth, 56.0F, 7.0F,
+                1.0F, Theme.primary(40));
         RenderUtils.text(context, textRenderer, "Device code sign-in", this.rightX + 10.0F,
-                this.formTop + 7.0F, TEXT_PRIMARY, true);
+                this.formTop + 7.0F, 0xFFF1F8FF, false);
         RenderUtils.text(context, textRenderer,
                 RenderUtils.fit(textRenderer, "1. Start the login, then copy the code.", this.rightWidth - 20.0F),
-                this.rightX + 10.0F, this.formTop + 20.0F, TEXT_SECONDARY, true);
+                this.rightX + 10.0F, this.formTop + 20.0F, ColorUtils.rgba(0x8B95A6, 225), false);
         RenderUtils.text(context, textRenderer,
                 RenderUtils.fit(textRenderer, "2. Approve it at microsoft.com/link.", this.rightWidth - 20.0F),
-                this.rightX + 10.0F, this.formTop + 31.0F, TEXT_SECONDARY, true);
+                this.rightX + 10.0F, this.formTop + 31.0F, ColorUtils.rgba(0x8B95A6, 225), false);
         RenderUtils.text(context, textRenderer, "Xbox Live sign-in. No password is stored.",
-                this.rightX + 10.0F, this.formTop + 42.0F, ColorUtils.rgba(0xA8B2C1, 230), true);
+                this.rightX + 10.0F, this.formTop + 42.0F, ColorUtils.rgba(0x6C7787, 215), false);
 
         MicrosoftAuthManager microsoft = MicrosoftAuthManager.get();
         MicrosoftAuth.DeviceCode code = microsoft.deviceCode();
         if (code != null) {
             float codeY = this.formTop + 62.0F;
-            SdfRenderer.panel(context, this.rightX, codeY, this.rightWidth, 46.0F, 6.0F,
-                    Theme.material(), ColorUtils.rgba(0x0A0C12, 225),
-                    ColorUtils.rgba(0x0D1018, 210), 1.0F, true);
+            RenderUtils.roundedRect(context, this.rightX, codeY, this.rightWidth, 46.0F, 6.0F,
+                    ColorUtils.rgba(0xFFFFFF, 8));
+            RenderUtils.roundedBorderGradient(context, this.rightX, codeY, this.rightWidth, 46.0F, 6.0F,
+                    1.0F, Theme.left(60), Theme.right(60));
             RenderUtils.scaledTextCentered(context, textRenderer, code.userCode(),
-                    this.rightX + this.rightWidth / 2.0F, codeY + 7.0F, 1.4F, 0xFFFFFFFF, true);
+                    this.rightX + this.rightWidth / 2.0F, codeY + 7.0F, 1.4F, Theme.primary(250), false);
             drawActionButton(context, textRenderer, this.rightX + 4.0F, codeY + 25.0F,
                     this.rightWidth - 8.0F, 16.0F, "Copy Code & Open Browser", mouseX, mouseY, true);
         } else if (microsoft.busy()) {
             RenderUtils.textCentered(context, textRenderer, "Requesting a device code...",
                     this.rightX + this.rightWidth / 2.0F, this.formTop + 72.0F,
-                    TEXT_SECONDARY, true);
+                    ColorUtils.rgba(0x8B95A6, 230), false);
         } else {
             RenderUtils.textCentered(context, textRenderer, "No pending login.",
                     this.rightX + this.rightWidth / 2.0F, this.formTop + 72.0F,
-                    TEXT_SECONDARY, true);
+                    ColorUtils.rgba(0x6C7787, 220), false);
         }
     }
 
@@ -526,7 +522,7 @@ public final class AccountManagerScreen extends Screen {
         int lineColor = microsoftTab ? toneColor(microsoft.tone()) : this.statusColor;
         RenderUtils.text(context, textRenderer,
                 RenderUtils.fit(textRenderer, line, this.rightWidth),
-                this.rightX, this.actionY - 12.0F, lineColor, true);
+                this.rightX, this.actionY - 12.0F, lineColor, false);
 
         String label;
         boolean enabled;
@@ -557,19 +553,14 @@ public final class AccountManagerScreen extends Screen {
     private void drawActionButton(DrawContext context, TextRenderer textRenderer, float x, float y, float width,
                                   float height, String label, int mouseX, int mouseY, boolean enabled) {
         boolean hover = enabled && isInside(mouseX, mouseY, x, y, width, height);
-        float radius = Math.min(9.0F, height / 2.0F);
-        SdfRenderer.panel(context, x, y, width, height, radius,
+        SdfRenderer.panel(context, x, y, width, height, Math.min(9.0F, height / 2.0F),
                 Theme.material(),
                 Theme.left(enabled ? (hover ? 96 : 56) : 14),
                 Theme.right(enabled ? (hover ? 96 : 56) : 14),
                 enabled ? Math.max(1.2F, Theme.borderThickness()) : 0.8F, true);
-        if (hover) {
-            RenderUtils.glow(context, x, y, width, height, radius, Theme.glow(82), 3, 3.0F);
-        }
         RenderUtils.textCentered(context, textRenderer, label, x + width / 2.0F, y + 6.0F,
-                enabled ? (hover ? 0xFFFFFFFF : TEXT_PRIMARY)
-                        : ColorUtils.rgba(0xA8B2C1, 150),
-                true);
+                enabled ? (hover ? 0xFFFFFFFF : Theme.primary(245)) : ColorUtils.rgba(0x6C7787, 220),
+                false);
     }
 
     /* ----------------------------------------------------------- interaction */

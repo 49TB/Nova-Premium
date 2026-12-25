@@ -93,8 +93,8 @@ public abstract class PressableWidgetMixin {
         }
 
         float labelWidth = RenderUtils.textWidth(textRenderer, label.getString());
-        int labelColor = !enabled ? 0xFF93A0B4 : highlighted ? 0xFFFFFFFF : 0xFFF4F6FA;
+        int labelColor = !enabled ? 0xFF7C8899 : highlighted ? 0xFFFFFFFF : 0xFFE8E8F0;
         RenderUtils.text(context, textRenderer, label.getString(),
-                x + (width - labelWidth) / 2.0F, y + (height - 8) / 2.0F, labelColor, true);
+                x + (width - labelWidth) / 2.0F, y + (height - 8) / 2.0F, labelColor, false);
     }
 }

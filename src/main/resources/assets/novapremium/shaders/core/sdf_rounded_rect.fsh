@@ -12,14 +12,10 @@
  * the uniforms below keep the exact names listed in the shader program definition.
  *
  * Materials:
- *   0 Liquid Glass  - dark smoked-frosted base, white/violet specular rim, soft refraction
- *   1 Liquid Gold   - deep obsidian-gold panel, wide diagonal satin sheen, bright 24k rim
- *   2 Liquid Silver - deep obsidian-silver panel, wide diagonal satin sheen, mirror rim
- *   3 Diamond       - deep sapphire-slate crystal, smooth diagonal light beams, prism rim
- *
- * Panels (flag 4) always use the deep dark base for legibility and concentrate the bright
- * metal on the beveled rim and soft corner glints. Small accent shapes without the panel flag
- * keep their fill colour and only receive a smooth satin sheen and rim highlight.
+ *   0 Liquid Glass  - refractive frosted backdrop, chromatic rim dispersion, flowing caustics
+ *   1 Liquid Gold   - anisotropic 24k brushed/molten bands, warm bronze ambient occlusion
+ *   2 Liquid Silver - chrome/platinum mercury waves, cool-white studio rim
+ *   3 Diamond       - faceted crystalline interior, prismatic bevel dispersion, star glints
  */
 
 layout(std140) uniform DynamicTransforms {
@@ -52,16 +48,12 @@ in vec2 vScreenUv;
 
 out vec4 fragColor;
 
-const vec3 GLASS_SMOKED = vec3(10.0 / 255.0, 12.0 / 255.0, 18.0 / 255.0);
-const vec3 GOLD_OBSIDIAN = vec3(0.09, 0.07, 0.04);
-const vec3 GOLD_SATIN = vec3(0.34, 0.25, 0.11);
+const vec3 GOLD_DEEP = vec3(0.235, 0.118, 0.020);
 const vec3 GOLD_MID = vec3(0.86, 0.62, 0.16);
 const vec3 GOLD_BRIGHT = vec3(1.00, 0.89, 0.56);
-const vec3 SILVER_OBSIDIAN = vec3(0.055, 0.065, 0.085);
-const vec3 SILVER_SATIN = vec3(0.29, 0.34, 0.41);
+const vec3 SILVER_DEEP = vec3(0.055, 0.075, 0.105);
 const vec3 SILVER_MID = vec3(0.52, 0.62, 0.74);
 const vec3 SILVER_BRIGHT = vec3(0.95, 0.98, 1.00);
-const vec3 SAPPHIRE_SLATE = vec3(0.07, 0.11, 0.17);
 
 float sdRoundedBox(vec2 p, vec2 halfSize, vec4 radii) {
     // p is relative to the box centre. Local y grows downward, so p.y > 0 selects the
@@ -98,215 +90,186 @@ vec3 rainbow(float t) {
     return 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + t));
 }
 
-/** Soft radial glint anchored near a corner of the normalized local UV (0..1). */
-float softGlint(vec2 uv, vec2 center, float spread) {
-    vec2 d = (uv - center) * vec2(1.0, 1.7);
-    return pow(clamp(1.0 - length(d) / spread, 0.0, 1.0), 4.0);
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 345.45));
+    p += dot(p, p + 34.345);
+    return fract(p.x * p.y);
 }
 
 /* ----------------------------- Liquid Glass ----------------------------- */
 
-vec3 shadeGlass(vec2 local, vec3 base, vec2 grad, float fresnel, float sheen, float time,
-                vec3 backdrop, bool useBackdrop, bool panel) {
-    // Subtle caustic filaments drifting through the glass, kept faint so the body stays calm.
-    float caus1 = sin(local.x * 0.085 + local.y * 0.055 + time * 0.75
-            + sin(local.y * 0.043 - time * 0.52) * 2.2);
-    float caus2 = sin(local.x * 0.061 - local.y * 0.094 - time * 0.61
-            + cos(local.x * 0.038 + time * 0.44) * 1.8);
+vec3 shadeGlass(vec2 p, vec2 uv, vec3 base, vec2 grad, float dist, float fresnel,
+                float sheen, float time, vec3 backdrop, bool useBackdrop) {
+    // Subtle caustic filaments drifting through the glass.
+    float caus1 = sin(p.x * 0.085 + p.y * 0.055 + time * 0.75
+            + sin(p.y * 0.043 - time * 0.52) * 2.2);
+    float caus2 = sin(p.x * 0.061 - p.y * 0.094 - time * 0.61
+            + cos(p.x * 0.038 + time * 0.44) * 1.8);
     float caustic = pow(clamp(0.5 + 0.5 * caus1 * caus2, 0.0, 1.0), 5.0);
 
+    // Refractive backdrop sampling: warped by the bevel gradient and blur amount.
+    vec2 refractUv = clamp(uv + grad * (0.0025 + 0.0090 * fresnel) * (0.35 + uBlur), 0.001, 0.999);
+    vec3 refracted = backdrop;
+    if (useBackdrop && uHasBackdrop != 0 && uBlur > 0.001) {
+        // Chromatic rim dispersion: three slightly offset taps near the bevel.
+        float disp = (0.0015 + 0.0045 * fresnel) * uBlur;
+        float r = texture(uBackdrop, clamp(refractUv + vec2(disp, 0.0), 0.001, 0.999)).r;
+        float g = texture(uBackdrop, refractUv).g;
+        float b = texture(uBackdrop, clamp(refractUv - vec2(disp, 0.0), 0.001, 0.999)).b;
+        vec3 split = vec3(r, g, b);
+        float mixAmount = clamp(0.20 + 0.42 * (0.35 + uBlur) + 0.20 * fresnel, 0.0, 0.78);
+        refracted = mix(refracted, split, clamp(uBlur * 0.85, 0.0, 1.0));
+        base = mix(base, refracted * (0.85 + base * 0.35), mixAmount);
+    }
+
+    // Crisp directional key + bottom-right rim.
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
-    float topness = clamp(-grad.y, 0.0, 1.0);
-    float bevel = pow(fresnel, 2.2);
+    float spec = pow(key, 26.0) * 0.55 * sheen;
 
-    if (panel) {
-        // Rich dark smoked-frosted base rgba(10, 12, 18, 0.82) so white text stays sharp even
-        // over a very bright wallpaper.
-        vec3 smoked = GLASS_SMOKED;
-        if (useBackdrop && uHasBackdrop != 0 && uBlur > 0.001) {
-            vec2 refractUv = clamp(vScreenUv
-                    + grad * (0.0025 + 0.0080 * fresnel) * (0.35 + uBlur), 0.001, 0.999);
-            float disp = (0.0015 + 0.0045 * fresnel) * uBlur;
-            float r = texture(uBackdrop, clamp(refractUv + vec2(disp, 0.0), 0.001, 0.999)).r;
-            float g = texture(uBackdrop, refractUv).g;
-            float b = texture(uBackdrop, clamp(refractUv - vec2(disp, 0.0), 0.001, 0.999)).b;
-            // Only a faint, dark-tinted refraction so the base keeps its contrast.
-            float tintAmount = clamp(0.08 + 0.12 * uBlur, 0.0, 0.18);
-            smoked = mix(smoked, vec3(r, g, b) * 0.42, tintAmount);
-        }
-        vec3 color = smoked;
-        color += vec3(0.42, 0.62, 0.86) * caustic * 0.030 * sheen;
-        // Subtle top-edge white specular rim with a soft violet falloff on the sides.
-        color += mix(vec3(0.64, 0.54, 1.00), vec3(0.98, 0.99, 1.00), topness)
-                * bevel * (0.12 + 0.24 * topness + 0.10 * key) * sheen;
-        color += vec3(0.86, 0.93, 1.00) * rim * bevel * 0.09 * sheen;
-        return color;
-    }
-
-    // Small glass controls (chips, switches, badges): keep the fill colour and add frost.
     vec3 color = base;
-    if (useBackdrop && uHasBackdrop != 0 && uBlur > 0.001) {
-        vec2 refractUv = clamp(vScreenUv
-                + grad * (0.0025 + 0.0090 * fresnel) * (0.35 + uBlur), 0.001, 0.999);
-        vec3 refracted = texture(uBackdrop, refractUv).rgb;
-        color = mix(color, refracted * (0.75 + color * 0.35),
-                clamp(0.14 + 0.24 * (0.35 + uBlur) + 0.12 * fresnel, 0.0, 0.42));
-    }
-    float spec = pow(key, 26.0) * 0.40 * sheen;
-    color += vec3(0.42, 0.62, 0.86) * caustic * (0.05 + 0.14 * fresnel) * sheen;
-    color += mix(vec3(0.64, 0.54, 1.00), vec3(0.90, 0.95, 1.00), topness) * fresnel * 0.18 * sheen;
+    color += vec3(0.42, 0.62, 0.86) * caustic * (0.10 + 0.22 * fresnel) * sheen;
+    color += vec3(0.86, 0.95, 1.00) * fresnel * (0.16 + 0.22 * key) * sheen;
+    color += vec3(0.74, 0.88, 1.00) * rim * fresnel * 0.18 * sheen;
     color += vec3(1.0) * spec;
     return color;
 }
 
 /* ------------------------------ Liquid Gold ----------------------------- */
 
-vec3 shadeGold(vec2 local, vec2 size, vec3 base, vec2 grad, float fresnel, float sheen,
-               float time, bool panel) {
-    vec2 uv01 = clamp(local / max(size, vec2(1.0)), 0.0, 1.0);
-    // Smooth, subtle, wide-angle diagonal satin gradient: no high-frequency stripes.
-    float satin = smoothstep(0.0, 1.0,
-            uv01.x * 0.6 + uv01.y * 0.4 + sin(time * 0.4) * 0.08);
+vec3 shadeGold(vec2 p, vec2 local, vec2 size, vec3 base, vec2 grad, float dist,
+               float fresnel, float sheen, float time) {
+    // Anisotropic brushed/molten wave bands flowing across the surface.
+    float flow = sin((p.x * 0.075 + p.y * 0.115) + time * 1.15
+            + sin(p.y * 0.038 - time * 0.62) * 1.9 + sin(p.x * 0.026 + time * 0.31) * 1.1);
+    float bands = 0.5 + 0.5 * sin((p.x - p.y) * 0.19 + flow * 2.3);
+    float molten = pow(bands, 3.0);
+    float brushed = 0.94 + 0.06 * sin(p.x * 1.7 + sin(p.y * 0.9 + time * 1.4));
 
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
-    float bevel = pow(fresnel, 1.8);
+    float spec = pow(key, 18.0) * 0.85 * sheen + pow(molten, 8.0) * 0.30 * sheen;
 
-    if (panel) {
-        // Deep dark obsidian-gold body: text drawn on top stays fully legible.
-        vec3 body = mix(GOLD_OBSIDIAN, GOLD_SATIN, satin * 0.55);
-        body = mix(body, base * 0.22, 0.12); // faint tint from the fill colour
-        // Soft corner glints only; the bright 24k gold lives on the beveled rim.
-        float glint = softGlint(uv01, vec2(0.08, 0.09), 0.24)
-                + softGlint(uv01, vec2(0.92, 0.90), 0.22) * 0.6;
-        body += GOLD_BRIGHT * glint * 0.14 * sheen;
+    // Warm bronze ambient occlusion gathered towards the bottom-right corner.
+    vec2 uv01 = clamp(local / max(size, vec2(1.0)), 0.0, 1.0);
+    float ao = mix(0.62, 1.0, 1.0 - 0.55 * smoothstep(0.45, 1.0, uv01.y)
+            - 0.35 * smoothstep(0.50, 1.0, uv01.x));
 
-        vec3 color = body;
-        color += mix(GOLD_MID, GOLD_BRIGHT, key) * bevel * (0.26 + 0.42 * key) * sheen;
-        color += vec3(1.00, 0.95, 0.78) * rim * bevel * 0.32 * sheen;
-        return color;
-    }
+    vec3 goldTone = mix(GOLD_DEEP, GOLD_MID, 0.30 + 0.55 * molten + 0.20 * (1.0 - uv01.y));
+    goldTone = mix(goldTone, GOLD_BRIGHT, clamp(0.18 + 0.50 * molten + 0.35 * key, 0.0, 1.0));
+    // Respect the fill colour so dark glass cards become warm liquid bronze with molten
+    // gold bands instead of flat bright gold, while bright accent fills glow 24k.
+    vec3 metal = mix(base * 1.25 + GOLD_DEEP * 0.18, goldTone,
+            clamp(0.42 + 0.34 * molten + 0.26 * key, 0.0, 0.94));
 
-    // Small gold accents: keep the fill hue and use the smooth satin gradient.
-    vec3 body = base * (0.72 + 0.34 * satin);
-    body += GOLD_MID * satin * 0.12 * sheen;
-    body += GOLD_BRIGHT * fresnel * (0.20 + 0.26 * key) * sheen;
-    body += vec3(1.00, 0.95, 0.80) * pow(key, 22.0) * 0.38 * sheen;
-    return body;
+    vec3 color = metal * ao * brushed;
+    color += GOLD_BRIGHT * fresnel * (0.26 + 0.30 * key) * sheen;
+    color += vec3(1.00, 0.95, 0.78) * rim * fresnel * 0.28 * sheen;
+    color += vec3(1.00, 0.98, 0.88) * spec;
+    return color;
 }
 
 /* ----------------------------- Liquid Silver ---------------------------- */
 
-vec3 shadeSilver(vec2 local, vec2 size, vec3 base, vec2 grad, float fresnel, float sheen,
-                 float time, bool panel) {
-    vec2 uv01 = clamp(local / max(size, vec2(1.0)), 0.0, 1.0);
-    float satin = smoothstep(0.0, 1.0,
-            uv01.x * 0.6 + uv01.y * 0.4 + sin(time * 0.4) * 0.08);
+vec3 shadeSilver(vec2 p, vec3 base, vec2 grad, float dist, float fresnel, float sheen,
+                 float time) {
+    // High-contrast liquid chrome with mercury wave distortion.
+    float wave = sin(p.x * 0.065 + p.y * 0.045 + time * 0.95
+            + sin(p.y * 0.055 + time * 0.53) * 2.4);
+    float wave2 = sin(p.x * 0.135 - p.y * 0.085 - time * 0.71
+            + cos(p.x * 0.031 + time * 0.37) * 1.7);
+    float mercury = 0.5 + 0.5 * wave * wave2;
 
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
-    float bevel = pow(fresnel, 1.8);
+    float studio = pow(clamp(0.5 + 0.5 * sin(p.y * 0.028 + wave * 1.3 + 0.55), 0.0, 1.0), 3.5);
+    float spec = pow(key, 34.0) * 0.95 * sheen + pow(mercury, 12.0) * 0.22 * sheen;
 
-    if (panel) {
-        // Deep obsidian-silver body with the same wide satin sweep as Liquid Gold.
-        vec3 body = mix(SILVER_OBSIDIAN, SILVER_SATIN, satin * 0.50);
-        body = mix(body, base * 0.20, 0.12);
-        float glint = softGlint(uv01, vec2(0.08, 0.09), 0.24)
-                + softGlint(uv01, vec2(0.92, 0.90), 0.22) * 0.6;
-        body += SILVER_BRIGHT * glint * 0.16 * sheen;
+    vec3 chromeTone = mix(SILVER_DEEP, SILVER_MID, clamp(0.22 + 0.72 * mercury + 0.30 * key, 0.0, 1.0));
+    chromeTone = mix(chromeTone, SILVER_BRIGHT, clamp(0.10 + 0.55 * studio + 0.30 * mercury * mercury, 0.0, 1.0));
+    // Blend the chrome over the fill colour so dark UI stays legible while bright fills
+    // read as polished silver.
+    vec3 chrome = mix(base * 1.30 + SILVER_DEEP * 0.12, chromeTone,
+            clamp(0.40 + 0.30 * mercury + 0.26 * key, 0.0, 0.94));
 
-        vec3 color = body;
-        color += mix(SILVER_MID, SILVER_BRIGHT, key) * bevel * (0.26 + 0.44 * key) * sheen;
-        color += vec3(0.90, 0.96, 1.00) * rim * bevel * 0.34 * sheen;
-        return color;
-    }
-
-    vec3 body = base * (0.72 + 0.34 * satin);
-    body += SILVER_MID * satin * 0.12 * sheen;
-    body += SILVER_BRIGHT * fresnel * (0.22 + 0.28 * key) * sheen;
-    body += vec3(1.0) * pow(key, 26.0) * 0.40 * sheen;
-    return body;
+    vec3 color = chrome;
+    color += vec3(0.92, 0.97, 1.00) * fresnel * (0.28 + 0.34 * key) * sheen;
+    color += vec3(0.86, 0.94, 1.00) * rim * fresnel * 0.34 * sheen;
+    color += vec3(1.0) * spec;
+    return color;
 }
 
 /* -------------------------------- Diamond ------------------------------- */
 
-vec3 shadeDiamond(vec2 local, vec2 size, vec3 base, vec2 grad, float fresnel, float sheen,
-                  float time, vec3 backdrop, bool useBackdrop, bool panel) {
-    vec2 uv01 = clamp(local / max(size, vec2(1.0)), 0.0, 1.0);
+vec3 shadeDiamond(vec2 p, vec2 uv, vec3 base, vec2 grad, float dist, float fresnel,
+                  float sheen, float time, vec3 backdrop, bool useBackdrop) {
+    // Faceted crystalline interior: folded triangular facets with hard value steps.
+    vec2 cell = floor(p / 18.0);
+    vec2 localFacet = fract(p / 18.0);
+    float side = step(0.5, fract((p.x + p.y) / 36.0));
+    float facet = mix(localFacet.x + localFacet.y, 2.0 - localFacet.x - localFacet.y, side);
+    float facetId = hash21(cell + vec2(side, side * 2.0));
+    float facetShade = 0.55 + 0.45 * smoothstep(0.0, 1.0, facet) * (0.65 + 0.55 * facetId);
+
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
-    float bevel = pow(fresnel, 1.9);
 
-    // Smooth diagonal crystal light beams: broad, continuous and never tiled or gridded.
-    float diag = uv01.x * 0.64 + uv01.y * 0.36;
-    float drift = sin(time * 0.32) * 0.06;
-    float beam1 = pow(clamp(0.5 + 0.5 * sin((diag * 1.45 + drift) * 6.2831853), 0.0, 1.0), 4.0);
-    float crossDiag = uv01.x * -0.38 + uv01.y * 0.92;
-    float beam2 = pow(clamp(0.5 + 0.5 * sin((crossDiag * 1.15 + 0.27 - drift * 0.8) * 6.2831853),
-            0.0, 1.0), 6.0);
-    float beam = clamp(beam1 * 0.70 + beam2 * 0.30, 0.0, 1.0);
+    // Prismatic spectral dispersion along the bevels.
+    vec3 spectrum = rainbow((p.x + p.y) * 0.012 + facet * 0.45 + time * 0.055);
+    float prismBand = pow(fresnel, 1.3) * (0.35 + 0.65 * clamp(0.5 + 0.5 * sin(p.x * 0.11 + p.y * 0.07 + time * 0.9), 0.0, 1.0));
 
-    vec3 spectrum = rainbow(uv01.x * 0.38 + uv01.y * 0.26 + (grad.x - grad.y) * 0.10 + time * 0.05);
-    float glint = softGlint(uv01, vec2(0.08, 0.09), 0.26)
-            + softGlint(uv01, vec2(0.92, 0.90), 0.24) * 0.65;
+    vec3 crystalTone = mix(vec3(0.52, 0.72, 0.92), vec3(0.88, 0.96, 1.00), facet * 0.55 + 0.25);
+    crystalTone *= facetShade;
+    // Dark fills keep a deep crystalline body with brighter facets; bright fills sparkle.
+    vec3 crystal = mix(base * 1.40 + crystalTone * 0.32, crystalTone,
+            clamp(0.30 + 0.28 * fresnel + 0.22 * facet, 0.0, 0.88));
 
-    if (panel) {
-        // Deep sapphire-slate glass base with soft diagonal beams inside the crystal.
-        vec3 body = mix(SAPPHIRE_SLATE, vec3(0.15, 0.23, 0.34), beam * 0.52);
-        body = mix(body, base * 0.18, 0.10);
-        if (useBackdrop && uHasBackdrop != 0 && uBlur > 0.001) {
-            vec2 refractUv = clamp(vScreenUv
-                    + grad * (0.003 + 0.007 * fresnel) * (0.4 + uBlur), 0.001, 0.999);
-            vec3 back = texture(uBackdrop, refractUv).rgb;
-            body = mix(body, back * 0.36, clamp(0.08 + 0.10 * uBlur, 0.0, 0.16));
-        }
-        vec3 color = body;
-        color += vec3(0.50, 0.72, 1.00) * beam * 0.10 * sheen;
-        // Subtle prismatic highlights concentrated on the bevel and rim.
-        color += spectrum * bevel * (0.24 + 0.22 * key) * sheen;
-        color += vec3(0.88, 0.95, 1.00) * bevel * key * 0.42 * sheen;
-        color += spectrum * rim * bevel * 0.22 * sheen;
-        color += vec3(0.92, 0.97, 1.00) * glint * 0.18 * sheen;
-        return color;
+    // Refractive backdrop glints inside the crystalline body.
+    if (useBackdrop && uHasBackdrop != 0 && uBlur > 0.001) {
+        vec2 refractUv = clamp(uv + grad * (0.003 + 0.008 * fresnel) * (0.4 + uBlur), 0.001, 0.999);
+        vec3 back = texture(uBackdrop, refractUv).rgb;
+        crystal = mix(crystal, back * 1.15 + base * 0.25, 0.26 + 0.22 * fresnel);
     }
 
-    // Small crystal accents: keep the fill tint and add a soft prismatic bevel.
-    vec3 body = base * (0.85 + 0.25 * beam);
-    body += vec3(0.55, 0.75, 1.0) * beam * 0.09 * sheen;
-    body += spectrum * fresnel * (0.18 + 0.18 * key) * sheen;
-    body += vec3(0.95, 0.98, 1.0) * pow(key, 28.0) * 0.36 * sheen;
-    return body;
+    // Sharp star-glint sparkles: two crossing sparkle lattices that twinkle with time.
+    vec2 sp = p * 0.16;
+    float s1 = pow(max(0.0, 1.0 - abs(fract(sp.x + sin(sp.y * 1.7 + time) * 0.6) - 0.5) * 2.0), 18.0);
+    float s2 = pow(max(0.0, 1.0 - abs(fract(sp.y + cos(sp.x * 1.3 - time * 0.8) * 0.6) - 0.5) * 2.0), 18.0);
+    float twinkle = 0.5 + 0.5 * sin(time * 3.1 + floor(sp.x) * 2.7 + floor(sp.y) * 4.1);
+    float glint = clamp((s1 + s2) * twinkle, 0.0, 1.0) * 0.65 * sheen;
+
+    vec3 color = crystal;
+    color += spectrum * prismBand * (0.42 + 0.28 * key) * sheen;
+    color += vec3(0.94, 0.98, 1.00) * fresnel * (0.24 + 0.28 * key) * sheen;
+    color += spectrum * rim * fresnel * 0.24 * sheen;
+    color += vec3(1.0) * glint;
+    color += vec3(1.0) * pow(key, 30.0) * 0.35 * sheen;
+    return color;
 }
 
 /* ------------------------------ Border stroke --------------------------- */
 
-vec3 shadeBorder(int material, vec3 base, vec2 grad, float sheen, float time) {
+vec3 shadeBorder(int material, vec3 base, vec2 grad, float fresnel, float sheen, float time) {
     float key = clamp(dot(grad, normalize(vec2(-0.65, -0.75))), 0.0, 1.0);
     float rim = clamp(dot(grad, normalize(vec2(0.70, 0.70))), 0.0, 1.0);
-    float topness = clamp(-grad.y, 0.0, 1.0);
-    float sweep = 0.5 + 0.5 * sin((grad.x + grad.y) * 1.4 + time * 0.55);
+    float sweep = 0.5 + 0.5 * sin((grad.x + grad.y) * 2.4 + time * 0.8);
 
     if (material == 0) {
-        // Subtle 1.0px white/violet specular rim: white along the top edge, violet elsewhere.
-        vec3 rimTint = mix(vec3(0.68, 0.58, 0.98), vec3(0.98, 0.99, 1.00), topness);
-        vec3 border = mix(base, rimTint, 0.62);
-        return border + vec3(0.88, 0.92, 1.00) * (0.08 + 0.24 * key + 0.16 * topness) * sheen;
+        vec3 border = mix(base, vec3(0.86, 0.95, 1.00), 0.58);
+        return border + vec3(0.72, 0.90, 1.00) * (0.18 + 0.42 * key) * sheen * (0.6 + 0.4 * fresnel);
     }
     if (material == 1) {
-        // Concentrated 24k gold rim with a slow, smooth sweep.
-        vec3 border = mix(base, GOLD_BRIGHT, 0.74);
-        return border * (0.90 + 0.18 * sweep) + vec3(1.00, 0.96, 0.82) * (0.14 + 0.34 * key) * sheen;
+        vec3 border = mix(base, GOLD_BRIGHT, 0.68);
+        float molten = pow(sweep, 3.0);
+        return border * (0.86 + 0.30 * molten) + vec3(1.00, 0.97, 0.84) * (0.20 + 0.36 * key) * sheen;
     }
     if (material == 2) {
-        // Mirror silver rim with a cool studio highlight.
-        vec3 border = mix(base, SILVER_BRIGHT, 0.76);
-        return border * (0.90 + 0.16 * sweep) + vec3(0.92, 0.97, 1.00) * (0.16 + 0.38 * key) * sheen;
+        vec3 border = mix(base, SILVER_BRIGHT, 0.72);
+        return border * (0.84 + 0.32 * sweep) + vec3(0.92, 0.97, 1.00) * (0.22 + 0.40 * key) * sheen;
     }
-    // Diamond: prismatic cut-crystal rim.
-    vec3 spectrum = rainbow((grad.x + grad.y) * 0.20 + time * 0.10);
-    vec3 border = mix(base, vec3(0.94, 0.98, 1.00), 0.58) + spectrum * 0.38;
-    return border + spectrum * (0.18 + 0.42 * key) * sheen + vec3(1.0) * rim * 0.16 * sheen;
+    vec3 spectrum = rainbow((grad.x + grad.y) * 0.22 + time * 0.12);
+    vec3 border = mix(base, vec3(0.94, 0.98, 1.00), 0.55) + spectrum * 0.42;
+    return border + spectrum * (0.20 + 0.48 * key) * sheen + vec3(1.0) * rim * 0.18 * sheen;
 }
 
 void main() {
@@ -341,7 +304,6 @@ void main() {
     int flags = clamp(int(floor((vMeta.z + 1.0) * 4.0 + 0.5)), 0, 7);
     bool borderOnly = (flags & 1) != 0;
     bool wantsBackdrop = (flags & 2) != 0;
-    bool panel = (flags & 4) != 0;
 
     float fresnel = pow(clamp(1.0 + dist / 14.0, 0.0, 1.0), 2.4);
 
@@ -351,15 +313,6 @@ void main() {
     float coverage = (borderOnly && uBorderWidth > 0.0001)
             ? fillCoverage * borderMask : fillCoverage;
     float alpha = vColor.a * coverage;
-    if (!borderOnly && panel) {
-        // Panels use a deep, high-contrast base: Liquid Glass rgba(10, 12, 18, 0.82),
-        // metals and diamond 0.88 at full fill strength. The base opacity scales smoothly
-        // with the caller's alpha, so fades (splash bar) and custom HUD opacity still work
-        // instead of snapping to an opaque floor.
-        float panelAlpha = (uMaterial == 0) ? 0.82 : 0.88;
-        float scaledAlpha = panelAlpha * clamp(vColor.a / 0.80, 0.0, 1.0);
-        alpha = max(alpha, scaledAlpha * coverage);
-    }
     if (alpha <= 0.001) {
         discard;
     }
@@ -372,19 +325,19 @@ void main() {
     vec3 base = vColor.rgb;
     vec3 surface;
     if (uMaterial == 1) {
-        surface = shadeGold(vLocal, uSize, base, grad, fresnel, sheen, uTime, panel);
+        surface = shadeGold(p, vLocal, uSize, base, grad, dist, fresnel, sheen, uTime);
     } else if (uMaterial == 2) {
-        surface = shadeSilver(vLocal, uSize, base, grad, fresnel, sheen, uTime, panel);
+        surface = shadeSilver(p, base, grad, dist, fresnel, sheen, uTime);
     } else if (uMaterial == 3) {
-        surface = shadeDiamond(vLocal, uSize, base, grad, fresnel, sheen, uTime,
-                backdrop, wantsBackdrop, panel);
+        surface = shadeDiamond(p, vScreenUv, base, grad, dist, fresnel, sheen, uTime,
+                backdrop, wantsBackdrop);
     } else {
-        surface = shadeGlass(vLocal, base, grad, fresnel, sheen, uTime,
-                backdrop, wantsBackdrop, panel);
+        surface = shadeGlass(p, vScreenUv, base, grad, dist, fresnel, sheen, uTime, backdrop,
+                wantsBackdrop);
     }
 
     vec3 borderBase = borderOnly ? base : mix(vec3(0.86, 0.90, 0.98), base, 0.30);
-    vec3 borderShaded = shadeBorder(uMaterial, borderBase, grad, sheen, uTime);
+    vec3 borderShaded = shadeBorder(uMaterial, borderBase, grad, fresnel, sheen, uTime);
 
     vec3 rgb;
     if (borderOnly) {

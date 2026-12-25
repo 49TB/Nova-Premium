@@ -43,9 +43,9 @@ public final class HudEditorScreen extends Screen {
     private Float guideY;
 
     private float doneX;
-    private float doneY = 12.0F;
+    private float doneY = 10.0F;
     private float resetX;
-    private float resetY = 12.0F;
+    private float resetY = 10.0F;
 
     public HudEditorScreen() {
         super(Text.literal("Nova Premium HUD Editor"));
@@ -61,8 +61,8 @@ public final class HudEditorScreen extends Screen {
                 }
             }
         }
-        this.doneX = this.width - 58.0F;
-        this.resetX = this.doneX - 48.0F - 6.0F;
+        this.doneX = this.width - 52.0F;
+        this.resetX = this.width - 106.0F;
     }
 
     @Override
@@ -98,35 +98,20 @@ public final class HudEditorScreen extends Screen {
                 RenderUtils.roundedRect(context, x, y, element.getWidth(), element.getHeight(), 3.0F,
                         ColorUtils.rgba(0xFFFFFF, 8));
                 RenderUtils.text(context, textRenderer, element.getName() + " (off)",
-                        x + 4.0F, y + 4.0F, ColorUtils.rgba(0xA8B2C1, 230), true);
+                        x + 4.0F, y + 4.0F, ColorUtils.rgba(0x8B95A6, 200), false);
             }
         }
 
         // Chrome is drawn after the elements so HUD content never covers the editor text.
-        // Frosted header panel: same dark panel base + metallic specular rim as the ClickGUI,
-        // inset 6px from every edge so the rounded frame is never clipped.
-        float headerWidth = Math.max(40.0F, this.width - 12.0F);
-        SdfRenderer.panel(context, 6.0F, 6.0F, headerWidth, 62.0F,
-                Math.min(Theme.cornerRadius() * 0.7F, 12.0F), Theme.material(),
-                ColorUtils.rgba(0x0A0C12, 220), ColorUtils.rgba(0x0D1018, 205),
-                Math.max(1.0F, Theme.borderThickness()), true);
-        RenderUtils.text(context, textRenderer, "HUD Editor", 14.0F, 12.0F, 0xFFF4F6FA, true);
-        RenderUtils.roundedHorizontalGradient(context, 14.0F, 23.0F,
-                Math.min(64.0F, headerWidth - 28.0F), 2.0F, 1.0F, Theme.left(200), Theme.right(200));
-        RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer, "Drag elements - they snap to edges and each other",
-                        headerWidth - 28.0F),
-                14.0F, 27.0F, 0xFFA8B2C1, true);
-        RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer,
-                        "Label, background and colours: use the selected element's bar",
-                        headerWidth - 28.0F),
-                14.0F, 37.0F, ColorUtils.rgba(0xA8B2C1, 230), true);
-        RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer,
-                        "Grey elements are switched off - right click any element to toggle it",
-                        headerWidth - 28.0F),
-                14.0F, 47.0F, ColorUtils.rgba(0xA8B2C1, 230), true);
+        RenderUtils.text(context, textRenderer, "HUD Editor", 10.0F, 9.0F, 0xFFF4F4F8, false);
+        RenderUtils.roundedHorizontalGradient(context, 10.0F, 19.0F,
+                Math.min(64.0F, this.width - 20.0F), 2.0F, 1.0F, Theme.left(190), Theme.right(190));
+        RenderUtils.text(context, textRenderer, "Drag elements - they snap to edges and each other",
+                10.0F, 24.0F, ColorUtils.rgba(0x8B95A6, 220), false);
+        RenderUtils.text(context, textRenderer, "Label, background and colours: use the selected element's bar",
+                10.0F, 35.0F, ColorUtils.rgba(0x6C7787, 200), false);
+        RenderUtils.text(context, textRenderer, "Grey elements are switched off - right click any element to toggle it",
+                10.0F, 46.0F, ColorUtils.rgba(0x6C7787, 200), false);
 
         if (this.guideX != null) {
             context.fill(Math.round(this.guideX), 0, Math.round(this.guideX) + 1, this.height, Theme.primary(130));
@@ -152,8 +137,8 @@ public final class HudEditorScreen extends Screen {
                 ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.95F),
                 ColorUtils.scaleAlpha(Theme.cardBg(), 0.95F), Theme.borderThickness(), true);
 
-        RenderUtils.text(context, textRenderer, RenderUtils.fit(textRenderer, this.selected.getName(), 86.0F),
-                10.0F, y, 0xFFF4F6FA, true);
+        RenderUtils.text(context, textRenderer, RenderUtils.fit(textRenderer, this.selected.getName(), 92.0F),
+                10.0F, y, 0xFFF2FBFF, false);
 
         String label = "Label " + (this.selected.isLabelShown() ? "on" : "off");
         drawStyleButton(context, textRenderer, 100.0F, y - 3.0F, 60.0F, label, mouseX, mouseY);
@@ -171,28 +156,24 @@ public final class HudEditorScreen extends Screen {
     private void drawStyleButton(DrawContext context, TextRenderer textRenderer, float x, float y, float width,
                                  String label, int mouseX, int mouseY) {
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + 13;
-        SdfRenderer.panel(context, x, y, width, 13.0F, 4.0F, Theme.material(),
-                hover ? Theme.primary(72) : ColorUtils.rgba(0x0A0C12, 220),
-                hover ? Theme.primary(42) : ColorUtils.rgba(0x0D1018, 205), 1.0F, true);
-        if (hover) {
-            RenderUtils.glow(context, x, y, width, 13.0F, 4.0F, Theme.glow(78), 3, 3.0F);
-        }
+        RenderUtils.roundedRect(context, x, y, width, 13.0F, 4.0F,
+                hover ? Theme.withAlpha(Theme.primary(), 215) : Theme.cardBg());
+        RenderUtils.roundedBorder(context, x, y, width, 13.0F, 4.0F, 1.0F,
+                hover ? Theme.accentBorder(230) : Theme.border());
         RenderUtils.text(context, textRenderer, label, x + 4.0F, y + 3.0F,
-                hover ? 0xFFFFFFFF : 0xFFF4F6FA, true);
+                hover ? Theme.accentTextColor() : 0xFFE8E8F0, false);
     }
 
     private void drawButton(DrawContext context, TextRenderer textRenderer, float x, float y, float width,
                             String label, int mouseX, int mouseY) {
         boolean hover = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + 15;
-        SdfRenderer.panel(context, x, y, width, 15.0F, 6.0F, Theme.material(),
-                hover ? Theme.primary(80) : ColorUtils.rgba(0x0A0C12, 220),
-                hover ? Theme.primary(46) : ColorUtils.rgba(0x0D1018, 205), 1.0F, true);
-        if (hover) {
-            RenderUtils.glow(context, x, y, width, 15.0F, 6.0F, Theme.glow(82), 3, 3.0F);
-        }
+        RenderUtils.roundedRect(context, x, y, width, 15.0F, 6.0F,
+                hover ? Theme.withAlpha(Theme.primary(), 215) : Theme.cardBg());
+        RenderUtils.roundedBorder(context, x, y, width, 15.0F, 6.0F, 1.0F,
+                hover ? Theme.accentBorder(230) : Theme.border());
         RenderUtils.text(context, textRenderer, label,
                 x + (width - RenderUtils.textWidth(textRenderer, label)) / 2.0F, y + 4.0F,
-                hover ? 0xFFFFFFFF : 0xFFF4F6FA, true);
+                hover ? Theme.accentTextColor() : 0xFFE8E8F0, false);
     }
 
     @Override
