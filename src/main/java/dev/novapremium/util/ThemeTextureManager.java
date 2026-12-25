@@ -305,18 +305,27 @@ public final class ThemeTextureManager {
         if (fallbackBackdrop != null) {
             return fallbackBackdrop;
         }
-        NativeImage image = new NativeImage(1, 1, false);
         try {
-            image.setColorArgb(0, 0, 0xFF10141C);
+            NativeImage image = new NativeImage(1, 1, false);
+            try {
+                image.setColorArgb(0, 0, 0xFF10141C);
+            } catch (RuntimeException exception) {
+                image.close();
+                NovaPremiumClient.LOGGER.debug("Could not fill SDF fallback backdrop: {}",
+                        exception.getMessage());
+                return null;
+            }
+            Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID,
+                    "theme/backdrop/fallback");
+            fallbackBackdrop = registerLinearTexture(identifier, image);
+            return fallbackBackdrop;
         } catch (RuntimeException exception) {
-            image.close();
-            NovaPremiumClient.LOGGER.debug("Could not fill SDF fallback backdrop: {}",
+            // An open render pass or a texture failure must only disable refraction, not
+            // crash the client.
+            NovaPremiumClient.LOGGER.debug("SDF fallback backdrop unavailable: {}",
                     exception.getMessage());
             return null;
         }
-        Identifier identifier = Identifier.of(NovaPremiumClient.MOD_ID, "theme/backdrop/fallback");
-        fallbackBackdrop = registerLinearTexture(identifier, image);
-        return fallbackBackdrop;
     }
 
     /**

@@ -15,7 +15,7 @@ ClickGUI with soft-rounded SDF geometry, gold marble veins and the **Nova Gold**
 > or movement exploit, and every helper only adjusts your own client input and sends normal
 > vanilla packets.
 
-Current version: **v2.7.1**.
+Current version: **v2.7.2**.
 
 ## UI
 
@@ -382,7 +382,7 @@ Fabric Loom `1.19.7` (pinned for reproducible CI) and the committed Gradle `9.9.
 ./gradlew build    # Windows: gradlew.bat build
 ```
 
-Jar: `build/libs/nova-premium-2.7.1.jar`. Requires Fabric Loader 0.20+ and Fabric API
+Jar: `build/libs/nova-premium-2.7.2.jar`. Requires Fabric Loader 0.20+ and Fabric API
 0.141.6+1.21.11.
 
 ### Automated GitHub build (direct `.jar`, no `.zip`)

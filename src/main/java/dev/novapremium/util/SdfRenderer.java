@@ -200,25 +200,29 @@ public final class SdfRenderer {
 
     /** Binds the frame UBO and refractive backdrop sampler for one SDF draw call. */
     public static void bindPass(RenderPass pass) {
-        GpuBufferSlice slice = frameSlice;
-        if (slice == null) {
-            return;
-        }
-        pass.setUniform("SdfGlobals", slice);
-        // Only bind the texture prepared before the render pass opened. Creating textures
-        // here would throw "Close the existing render pass before performing additional
-        // commands" and crash the client. The shader skips sampling when uHasBackdrop is 0,
-        // so simply omitting the bind is safe if no texture could be prepared.
-        AbstractTexture backdrop = frameBackdrop;
-        if (backdrop != null && backdrop.getGlTextureView() != null
-                && backdrop.getSampler() != null) {
-            try {
+        try {
+            if (pass == null) {
+                return;
+            }
+            GpuBufferSlice slice = frameSlice;
+            if (slice == null) {
+                return;
+            }
+            pass.setUniform("SdfGlobals", slice);
+            // Only bind the texture prepared before the render pass opened. Creating textures
+            // here would throw "Close the existing render pass before performing additional
+            // commands" and crash the client. The shader skips sampling when uHasBackdrop is 0,
+            // so simply omitting the bind is safe if no texture could be prepared.
+            AbstractTexture backdrop = frameBackdrop;
+            if (backdrop != null && backdrop.getGlTextureView() != null
+                    && backdrop.getSampler() != null) {
                 pass.bindTexture("uBackdrop", backdrop.getGlTextureView(),
                         backdrop.getSampler());
-            } catch (RuntimeException exception) {
-                NovaPremiumClient.LOGGER.debug("SDF backdrop bind skipped: {}",
-                        exception.getMessage());
             }
+        } catch (RuntimeException exception) {
+            // Never let a uniform or sampler bind abort an open render pass.
+            NovaPremiumClient.LOGGER.debug("SDF material bind skipped: {}",
+                    exception.getMessage());
         }
     }
 
