@@ -5,6 +5,7 @@ import dev.novapremium.config.ConfigManager;
 import dev.novapremium.hud.HudLayout;
 import dev.novapremium.hud.HudModule;
 import dev.novapremium.module.Module;
+import dev.novapremium.util.BackdropBlurRenderer;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
 import dev.novapremium.util.SdfRenderer;
@@ -67,6 +68,9 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        // Capture and blur Minecraft's main colour buffer once for this frame so SDF HUD
+        // plates refract the real background while the editor is open.
+        BackdropBlurRenderer.captureBackdrop();
         super.render(context, mouseX, mouseY, deltaTicks);
         TextRenderer textRenderer = this.client.textRenderer;
 
@@ -132,10 +136,10 @@ public final class HudEditorScreen extends Screen {
     private void drawStyleBar(DrawContext context, TextRenderer textRenderer, int mouseX, int mouseY) {
         float y = this.height - 24.0F;
         float width = Math.min(this.width - 12.0F, 380.0F);
-        SdfRenderer.panel(context, 6.0F, y - 6.0F, width, 22.0F,
+        SdfRenderer.container(context, 6.0F, y - 6.0F, width, 22.0F,
                 Math.min(Theme.cornerRadius() * 0.5F, 10.0F), Theme.material(),
                 ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.95F),
-                ColorUtils.scaleAlpha(Theme.cardBg(), 0.95F), Theme.borderThickness(), true);
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.95F), Theme.borderThickness());
 
         RenderUtils.text(context, textRenderer, RenderUtils.fit(textRenderer, this.selected.getName(), 92.0F),
                 10.0F, y, 0xFFF2FBFF, false);

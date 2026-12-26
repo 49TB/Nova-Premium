@@ -174,7 +174,7 @@ public final class VectorFontRenderer {
         Matrix3x2fStack matrices = context.getMatrices();
         if (shadow) {
             int shadowColor = shadowColor(color);
-            drawGlyphs(context, atlas, text, x + 0.85F, y + 0.85F, shadowColor, matrices);
+            drawGlyphs(context, atlas, text, x + 1.0F, y + 1.0F, shadowColor, matrices);
         }
         drawGlyphs(context, atlas, text, x, y, color, matrices);
     }
@@ -232,7 +232,7 @@ public final class VectorFontRenderer {
     }
 
     private static int shadowColor(int color) {
-        int alpha = Math.round(ColorUtils.alpha(color) * 0.62F);
+        int alpha = Math.round(ColorUtils.alpha(color) * 0.65F);
         return alpha << 24;
     }
 

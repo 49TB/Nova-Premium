@@ -61,6 +61,9 @@ public final class RenderUtils {
                 : textRenderer.getWidth(Text.literal(value).formatted(Formatting.BOLD));
     }
 
+    /** Subtle 1px dark drop shadow for the CPU text path (alpha 0xA6, same as the vector font). */
+    private static final int TEXT_DROP_SHADOW = 0xA6000000;
+
     public static void text(DrawContext context, TextRenderer textRenderer, String value, float x, float y, int color, boolean shadow) {
         if (value == null || value.isEmpty()) {
             return;
@@ -69,7 +72,11 @@ public final class RenderUtils {
             VectorFontRenderer.draw(context, value, x, y, color, shadow, false);
             return;
         }
-        context.drawText(textRenderer, Text.literal(value), Math.round(x), Math.round(y), color, shadow);
+        if (shadow) {
+            context.drawText(textRenderer, Text.literal(value), Math.round(x) + 1, Math.round(y) + 1,
+                    TEXT_DROP_SHADOW, false);
+        }
+        context.drawText(textRenderer, Text.literal(value), Math.round(x), Math.round(y), color, false);
     }
 
     public static void textCentered(DrawContext context, TextRenderer textRenderer, String value, float centerX, float y, int color, boolean shadow) {
@@ -85,7 +92,11 @@ public final class RenderUtils {
             VectorFontRenderer.draw(context, value, x, y, color, shadow, true);
             return;
         }
-        context.drawText(textRenderer, Text.literal(value).formatted(Formatting.BOLD), Math.round(x), Math.round(y), color, shadow);
+        if (shadow) {
+            context.drawText(textRenderer, Text.literal(value).formatted(Formatting.BOLD),
+                    Math.round(x) + 1, Math.round(y) + 1, TEXT_DROP_SHADOW, false);
+        }
+        context.drawText(textRenderer, Text.literal(value).formatted(Formatting.BOLD), Math.round(x), Math.round(y), color, false);
     }
 
     /** Pixel width of {@code value} drawn as bold text. */
@@ -123,7 +134,10 @@ public final class RenderUtils {
         if (useVectorFont()) {
             VectorFontRenderer.draw(context, value, 0.0F, 0.0F, color, shadow, false);
         } else {
-            context.drawText(textRenderer, Text.literal(value), 0, 0, color, shadow);
+            if (shadow) {
+                context.drawText(textRenderer, Text.literal(value), 1, 1, TEXT_DROP_SHADOW, false);
+            }
+            context.drawText(textRenderer, Text.literal(value), 0, 0, color, false);
         }
         context.getMatrices().popMatrix();
     }
@@ -181,7 +195,11 @@ public final class RenderUtils {
         float cursor = x;
         for (int i = 0; i < value.length(); i++) {
             String character = String.valueOf(value.charAt(i));
-            context.drawText(textRenderer, Text.literal(character), Math.round(cursor), Math.round(y), color, shadow);
+            if (shadow) {
+                context.drawText(textRenderer, Text.literal(character), Math.round(cursor) + 1,
+                        Math.round(y) + 1, TEXT_DROP_SHADOW, false);
+            }
+            context.drawText(textRenderer, Text.literal(character), Math.round(cursor), Math.round(y), color, false);
             cursor += textRenderer.getWidth(character) + spacing;
         }
     }

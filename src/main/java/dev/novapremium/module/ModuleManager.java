@@ -189,6 +189,9 @@ public final class ModuleManager {
         if (client != null && client.currentScreen != null) {
             return;
         }
+        // Capture and blur Minecraft's main colour buffer once for this frame so SDF HUD
+        // plates refract the real world behind them.
+        dev.novapremium.util.BackdropBlurRenderer.captureBackdrop();
         // Lazy default placement: guarantees every HUD element has a position before it is
         // drawn, even if the client was not ready when the config was loaded.
         dev.novapremium.hud.HudLayout.ensureDefaults(this.modules);

@@ -33,7 +33,8 @@ void main() {
     vSize = UV1;
     vParams = UV2;
     // Normal carries the per-element material meta packed into three normalized channels:
-    // x = material id (0..3), y = element sheen gain (0..1), z = element flags (0..7).
+    // x = material id (0..3), y = element sheen gain (0..1), z = element flags (0..15 at 0.125 steps:
+    // 1 = border only, 2 = refracted backdrop, 4 = text-bearing container).
     vMeta = Normal;
     // LineWidth carries four 6-bit corner radii (TL, TR, BR, BL) in half-pixel units.
     vPackedRadii = LineWidth;

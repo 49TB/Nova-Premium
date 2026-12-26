@@ -235,10 +235,10 @@ public final class AccountManagerScreen extends Screen {
 
         RenderUtils.glow(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight, 14.0F,
                 Theme.primary(24), 4, 9.0F);
-        // Material shell with live backdrop refraction behind the account modal.
-        SdfRenderer.panel(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
+        // Smoked-obsidian container shell with live backdrop refraction behind the modal.
+        SdfRenderer.container(context, this.panelX, this.panelY, this.panelWidth, this.panelHeight,
                 Math.min(Theme.cornerRadius(), 18.0F), Theme.material(),
-                ColorUtils.rgba(0x0B0B13, 246), Theme.sidebarBg(), Theme.borderThickness(), true);
+                ColorUtils.rgba(0x0B0B13, 246), Theme.sidebarBg(), Theme.borderThickness());
         RenderUtils.hairline(context, this.panelX + 28.0F, this.panelY + 1.2F, this.panelWidth - 56.0F,
                 ColorUtils.rgba(0xFFFFFF, 30));
 
@@ -250,11 +250,11 @@ public final class AccountManagerScreen extends Screen {
         float backX = backX();
         float backY = backY();
         boolean backHover = isInside(mouseX, mouseY, backX, backY, BACK_WIDTH, BACK_HEIGHT);
-        SdfRenderer.panel(context, backX, backY, BACK_WIDTH, BACK_HEIGHT, 7.0F, Theme.material(),
+        SdfRenderer.container(context, backX, backY, BACK_WIDTH, BACK_HEIGHT, 7.0F, Theme.material(),
                 ColorUtils.rgba(0xFFFFFF, backHover ? 26 : 12),
-                ColorUtils.rgba(0xFFFFFF, backHover ? 14 : 6), 1.0F, true);
+                ColorUtils.rgba(0xFFFFFF, backHover ? 14 : 6), 1.0F);
         RenderUtils.textCentered(context, textRenderer, "Back", backX + BACK_WIDTH / 2.0F,
-                backY + 4.0F, backHover ? 0xFFFFFFFF : 0xFFC3D2E0, false);
+                backY + 4.0F, backHover ? 0xFFFFFFFF : 0xFFF8FAFC, true);
 
         RenderUtils.hairline(context, this.panelX + 8.0F, this.panelY + HEADER_HEIGHT - 1.0F,
                 this.panelWidth - 16.0F, ColorUtils.rgba(0xFFFFFF, 16));
@@ -291,8 +291,8 @@ public final class AccountManagerScreen extends Screen {
         RenderUtils.spacedText(context, textRenderer, "ACTIVE ACCOUNT", this.leftX, this.contentTop + 6.0F,
                 1, ColorUtils.rgba(0x6C7787, 230), false);
 
-        SdfRenderer.panel(context, this.leftX, this.activeCardY, this.leftWidth, ACTIVE_CARD_HEIGHT,
-                10.0F, Theme.material(), Theme.primary(26), Theme.primary(12), 1.0F, true);
+        SdfRenderer.container(context, this.leftX, this.activeCardY, this.leftWidth, ACTIVE_CARD_HEIGHT,
+                10.0F, Theme.material(), Theme.primary(26), Theme.primary(12), 1.0F);
 
         PlayerSkinDrawer.draw(context, skinFor(active), Math.round(this.leftX + 10.0F),
                 Math.round(this.activeCardY + 14.0F), 32);
@@ -350,15 +350,15 @@ public final class AccountManagerScreen extends Screen {
                 boolean active = account.matches(liveUuid);
                 boolean hover = inList && isInside(mouseX, mouseY, this.listX, rowY, this.listWidth, ROW_HEIGHT);
                 if (active) {
-                    SdfRenderer.panel(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
+                    SdfRenderer.container(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
                             Theme.material(), Theme.primary(hover ? 38 : 26), Theme.primary(14),
-                            1.0F, true);
+                            1.0F);
                     RenderUtils.roundedRect(context, this.listX + 2.0F, rowY + 9.0F, 2.0F,
                             ROW_HEIGHT - 18.0F, 1.0F, Theme.primary(230));
                 } else {
-                    SdfRenderer.panel(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
+                    SdfRenderer.container(context, this.listX, rowY, this.listWidth, ROW_HEIGHT, 8.0F,
                             Theme.material(), ColorUtils.rgba(0xFFFFFF, hover ? 14 : 7),
-                            ColorUtils.rgba(0xFFFFFF, hover ? 7 : 3), 0.5F, true);
+                            ColorUtils.rgba(0xFFFFFF, hover ? 7 : 3), 0.5F);
                 }
 
                 PlayerSkinDrawer.draw(context, skinFor(account), Math.round(this.listX + 7.0F),
@@ -403,12 +403,12 @@ public final class AccountManagerScreen extends Screen {
             boolean active = this.mode == modes[index];
             boolean hover = isInside(mouseX, mouseY, x, this.tabsY, tabWidth, TAB_HEIGHT);
             if (active) {
-                SdfRenderer.panel(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
-                        Theme.material(), Theme.primary(42), Theme.primary(22), 1.0F, true);
+                SdfRenderer.container(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
+                        Theme.material(), Theme.primary(42), Theme.primary(22), 1.0F);
             } else {
-                SdfRenderer.panel(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
+                SdfRenderer.container(context, x, this.tabsY, tabWidth, TAB_HEIGHT, 7.0F,
                         Theme.material(), ColorUtils.rgba(0xFFFFFF, hover ? 16 : 8),
-                        ColorUtils.rgba(0xFFFFFF, hover ? 8 : 4), 0.6F, true);
+                        ColorUtils.rgba(0xFFFFFF, hover ? 8 : 4), 0.6F);
             }
             RenderUtils.textCentered(context, textRenderer, modes[index].label, x + tabWidth / 2.0F,
                     this.tabsY + 5.0F, active ? Theme.primary(245)
@@ -455,10 +455,10 @@ public final class AccountManagerScreen extends Screen {
         float height = widget.getHeight() + FIELD_INSET * 2.0F;
         boolean focused = widget.isFocused();
         boolean hover = isInside(mouseX, mouseY, x, y, width, height);
-                SdfRenderer.panel(context, x, y, width, height, 8.0F, Theme.material(),
+        SdfRenderer.container(context, x, y, width, height, 8.0F, Theme.material(),
                 ColorUtils.rgba(0xFFFFFF, focused ? 20 : hover ? 15 : 9),
                 ColorUtils.rgba(0xFFFFFF, focused ? 10 : 5),
-                focused ? Math.max(1.5F, Theme.borderThickness()) : 1.0F, true);
+                focused ? Math.max(1.5F, Theme.borderThickness()) : 1.0F);
         if (focused) {
             RenderUtils.roundedBorderGradient(context, x, y, width, height, 8.0F, 1.0F,
                     Theme.left(155), Theme.right(155));

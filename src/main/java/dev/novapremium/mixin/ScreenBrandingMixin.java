@@ -68,18 +68,18 @@ public abstract class ScreenBrandingMixin {
             return;
         }
 
-        SdfRenderer.panel(context, x, y, plateWidth, PLATE_HEIGHT,
+        SdfRenderer.container(context, x, y, plateWidth, PLATE_HEIGHT,
                 Math.min(Theme.cornerRadius() * 0.5F, PLATE_HEIGHT / 2.0F), Theme.material(),
                 ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.94F),
-                ColorUtils.scaleAlpha(Theme.cardBg(), 0.94F), 1.0F, true);
+                ColorUtils.scaleAlpha(Theme.cardBg(), 0.94F), 1.0F);
 
         Logo.draw(context, x + 7.0F, y + MathHelper.floor((PLATE_HEIGHT - LOGO_HEIGHT) / 2.0F),
                 LOGO_HEIGHT, 1.0F, false);
 
         float textY = y + (PLATE_HEIGHT - 8.0F) / 2.0F;
         float labelX = x + 7.0F + logoWidth + 5.0F;
-        RenderUtils.text(context, textRenderer, label, labelX, textY, 0xFFF2FBFF, false);
+        RenderUtils.text(context, textRenderer, label, labelX, textY, 0xFFF8FAFC, true);
         RenderUtils.text(context, textRenderer, version, labelX + labelWidth + 5.0F, textY,
-                Theme.primary(175), false);
+                ColorUtils.rgba(0xB0BAC9, 220), true);
     }
 }

@@ -137,14 +137,14 @@ public abstract class HudModule extends Module {
             int highlight = ColorUtils.lerp(fill, Theme.primary(), 0.10F);
             float radius = Math.min(Math.max(4.0F, Theme.cornerRadius() * 0.45F),
                     Math.min(getWidth(), getHeight()) / 2.0F);
-            SdfRenderer.panel(context, x, y, getWidth(), getHeight(), radius, Theme.material(),
-                    fill, highlight, 1.0F, true);
+            SdfRenderer.container(context, x, y, getWidth(), getHeight(), radius, Theme.material(),
+                    fill, highlight, 1.0F);
         }
 
         int contentY = y + PADDING;
         if (this.showLabel.getValue()) {
             String label = this.labelText.getValue().isEmpty() ? getName() : this.labelText.getValue();
-            RenderUtils.text(context, textRenderer, label, x + PADDING, contentY, getTextColor(), false);
+            RenderUtils.text(context, textRenderer, label, x + PADDING, contentY, getTextColor(), true);
             contentY += LINE + 2;
         }
         renderContent(context, textRenderer, x + PADDING, contentY);

@@ -8,12 +8,14 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.novapremium.NovaPremiumClient;
 import dev.novapremium.mixin.DrawContextAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.gl.GpuSampler;
 import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.gui.DrawContext;
@@ -71,6 +73,8 @@ public final class SdfRenderer {
     /** Flags packed into the Normal.z meta channel. */
     private static final int FLAG_BORDER_ONLY = 1;
     private static final int FLAG_BACKDROP = 2;
+    /** Text-bearing container: smoked-obsidian interior at 0.82..0.88 alpha, luxury on bevel. */
+    private static final int FLAG_CONTAINER = 4;
 
     /** Custom vertex format adds a float LineWidth attribute carrying four corner radii. */
     private static final VertexFormat SDF_FORMAT = VertexFormat.builder()
@@ -102,6 +106,9 @@ public final class SdfRenderer {
     private static GpuBufferSlice frameSlice;
     /** Backdrop resolved before the GUI render pass opens; never created inside bindPass. */
     private static AbstractTexture frameBackdrop;
+    /** Real half-res Dual-Kawase blur captured from the main colour buffer this frame. */
+    private static GpuTextureView frameBlurView;
+    private static GpuSampler frameBlurSampler;
     private static boolean backdropAvailable;
 
     private SdfRenderer() {
@@ -164,25 +171,41 @@ public final class SdfRenderer {
             // Creating or registering a NativeImageBackedTexture uploads pixels through the
             // command encoder, which is illegal while a render pass is open; the draw hook
             // (bindPass) must only reuse the textures resolved in this method.
+            // Prefer the real half-resolution Dual-Kawase blur captured from Minecraft's main
+            // colour buffer earlier this frame; fall back to the theme wallpaper only when no
+            // fresh capture exists (screens that do not capture a backdrop).
             AbstractTexture backdrop = null;
-            boolean hasWallpaperBackdrop = false;
-            try {
-                backdrop = ThemeTextureManager.backdropTexture(Theme.wallpaperKey());
-                hasWallpaperBackdrop = backdrop != null;
-            } catch (RuntimeException exception) {
-                NovaPremiumClient.LOGGER.debug("SDF wallpaper backdrop unavailable: {}",
-                        exception.getMessage());
+            GpuTextureView blurView = null;
+            GpuSampler blurSampler = null;
+            boolean hasBlurBackdrop = false;
+            BackdropBlurRenderer.FrameBackdrop blur = BackdropBlurRenderer.resolve();
+            if (blur != null) {
+                blurView = blur.view();
+                blurSampler = blur.sampler();
+                hasBlurBackdrop = true;
             }
-            if (backdrop == null) {
+            boolean hasWallpaperBackdrop = false;
+            if (!hasBlurBackdrop) {
                 try {
-                    backdrop = ThemeTextureManager.fallbackBackdrop();
+                    backdrop = ThemeTextureManager.backdropTexture(Theme.wallpaperKey());
+                    hasWallpaperBackdrop = backdrop != null;
                 } catch (RuntimeException exception) {
-                    NovaPremiumClient.LOGGER.debug("SDF fallback backdrop unavailable: {}",
+                    NovaPremiumClient.LOGGER.debug("SDF wallpaper backdrop unavailable: {}",
                             exception.getMessage());
+                }
+                if (backdrop == null) {
+                    try {
+                        backdrop = ThemeTextureManager.fallbackBackdrop();
+                    } catch (RuntimeException exception) {
+                        NovaPremiumClient.LOGGER.debug("SDF fallback backdrop unavailable: {}",
+                                exception.getMessage());
+                    }
                 }
             }
             frameBackdrop = backdrop;
-            backdropAvailable = hasWallpaperBackdrop;
+            frameBlurView = blurView;
+            frameBlurSampler = blurSampler;
+            backdropAvailable = hasBlurBackdrop || hasWallpaperBackdrop;
 
             FrameUniforms uniforms = new FrameUniforms(
                     screenWidth, screenHeight, time, Math.max(0.0F, Theme.sheenIntensity()),
@@ -195,6 +218,8 @@ public final class SdfRenderer {
                     exception.getMessage());
             frameSlice = null;
             frameBackdrop = null;
+            frameBlurView = null;
+            frameBlurSampler = null;
         }
     }
 
@@ -213,11 +238,17 @@ public final class SdfRenderer {
             // here would throw "Close the existing render pass before performing additional
             // commands" and crash the client. The shader skips sampling when uHasBackdrop is 0,
             // so simply omitting the bind is safe if no texture could be prepared.
-            AbstractTexture backdrop = frameBackdrop;
-            if (backdrop != null && backdrop.getGlTextureView() != null
-                    && backdrop.getSampler() != null) {
-                pass.bindTexture("uBackdrop", backdrop.getGlTextureView(),
-                        backdrop.getSampler());
+            GpuTextureView blurView = frameBlurView;
+            GpuSampler blurSampler = frameBlurSampler;
+            if (blurView != null && blurSampler != null) {
+                pass.bindTexture("uBackdrop", blurView, blurSampler);
+            } else {
+                AbstractTexture backdrop = frameBackdrop;
+                if (backdrop != null && backdrop.getGlTextureView() != null
+                        && backdrop.getSampler() != null) {
+                    pass.bindTexture("uBackdrop", backdrop.getGlTextureView(),
+                            backdrop.getSampler());
+                }
             }
         } catch (RuntimeException exception) {
             // Never let a uniform or sampler bind abort an open render pass.
@@ -238,7 +269,7 @@ public final class SdfRenderer {
     public static void rect(DrawContext context, float x, float y, float width, float height,
                             float radius, int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius, 0.0F,
-                color, color, resolve(material), 1.0F, false, false);
+                color, color, resolve(material), 1.0F, false, false, false);
     }
 
     /** Fills a rounded rectangle whose left and right edges carry different colors. */
@@ -252,7 +283,7 @@ public final class SdfRenderer {
                                 float radius, int leftColor, int rightColor,
                                 SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius, 0.0F,
-                leftColor, rightColor, resolve(material), 1.0F, false, false);
+                leftColor, rightColor, resolve(material), 1.0F, false, false, false);
     }
 
     /** Draws an anti-aliased rounded outline of {@code thickness} inside the rectangle edge. */
@@ -265,7 +296,8 @@ public final class SdfRenderer {
     public static void border(DrawContext context, float x, float y, float width, float height,
                               float radius, float thickness, int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
-                Math.max(1.0F, thickness), color, color, resolve(material), 1.0F, true, false);
+                Math.max(1.0F, thickness), color, color, resolve(material), 1.0F, true, false,
+                false);
     }
 
     /** Draws a rounded outline whose ring fades from {@code leftColor} to {@code rightColor}. */
@@ -281,7 +313,7 @@ public final class SdfRenderer {
                                       int leftColor, int rightColor, SurfaceMaterial material) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(1.0F, thickness), leftColor, rightColor, resolve(material), 1.0F, true,
-                false);
+                false, false);
     }
 
     /**
@@ -293,7 +325,7 @@ public final class SdfRenderer {
                              float borderWidth, boolean backdrop) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material), 1.0F, false,
-                backdrop);
+                backdrop, false);
     }
 
     /** Material panel with one fill color. */
@@ -311,7 +343,38 @@ public final class SdfRenderer {
                                   float sheen) {
         submit(context, x, y, width, height, radius, radius, radius, radius,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material),
-                Math.max(0.0F, Math.min(1.0F, sheen)), false, backdrop);
+                Math.max(0.0F, Math.min(1.0F, sheen)), false, backdrop, false);
+    }
+
+    /**
+     * Text-bearing container panel: deep smoked-obsidian glass at 0.82..0.88 alpha over the
+     * refracted backdrop, with the material's luxury confined to the 8px 3D bevel rim. Used
+     * for the ClickGUI shell, sidebar, module cards, search bar, HUD plate and swatch cards.
+     */
+    public static void container(DrawContext context, float x, float y, float width,
+                                 float height, float radius, SurfaceMaterial material,
+                                 int fillLeft, int fillRight, float borderWidth) {
+        submit(context, x, y, width, height, radius, radius, radius, radius,
+                Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material), 1.0F, false,
+                true, true);
+    }
+
+    /** Container panel with one fill color. */
+    public static void container(DrawContext context, float x, float y, float width,
+                                 float height, float radius, SurfaceMaterial material,
+                                 int fillColor, float borderWidth) {
+        container(context, x, y, width, height, radius, material, fillColor, fillColor,
+                borderWidth);
+    }
+
+    /** Container panel with a per-element sheen gain (0..1) for material previews. */
+    public static void containerSheen(DrawContext context, float x, float y, float width,
+                                      float height, float radius, SurfaceMaterial material,
+                                      int fillLeft, int fillRight, float borderWidth,
+                                      float sheen) {
+        submit(context, x, y, width, height, radius, radius, radius, radius,
+                Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material),
+                Math.max(0.0F, Math.min(1.0F, sheen)), false, true, true);
     }
 
     /** Material panel with per-corner radii (top-left, top-right, bottom-right, bottom-left). */
@@ -321,7 +384,7 @@ public final class SdfRenderer {
                                     float borderWidth, boolean backdrop) {
         submit(context, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft,
                 Math.max(0.0F, borderWidth), fillLeft, fillRight, resolve(material), 1.0F, false,
-                backdrop);
+                backdrop, false);
     }
 
     /** Rounded rectangle with independent corner radii, using the active material. */
@@ -329,7 +392,7 @@ public final class SdfRenderer {
                                    float topLeft, float topRight, float bottomRight, float bottomLeft,
                                    int color, SurfaceMaterial material) {
         submit(context, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, 0.0F,
-                color, color, resolve(material), 1.0F, false, false);
+                color, color, resolve(material), 1.0F, false, false, false);
     }
 
     private static SurfaceMaterial resolve(SurfaceMaterial material) {
@@ -339,7 +402,8 @@ public final class SdfRenderer {
     private static void submit(DrawContext context, float x, float y, float width, float height,
                                float rTL, float rTR, float rBR, float rBL, float thickness,
                                int leftColor, int rightColor, SurfaceMaterial material,
-                               float sheen, boolean borderOnly, boolean backdrop) {
+                               float sheen, boolean borderOnly, boolean backdrop,
+                               boolean container) {
         if (width <= 0.0F || height <= 0.0F || !isReady()
                 || !(context instanceof DrawContextAccessor accessor)) {
             return;
@@ -349,7 +413,8 @@ public final class SdfRenderer {
         if (scissor != null && (scissor.width() <= 0 || scissor.height() <= 0)) {
             return;
         }
-        int flags = (borderOnly ? FLAG_BORDER_ONLY : 0) | (backdrop ? FLAG_BACKDROP : 0);
+        int flags = (borderOnly ? FLAG_BORDER_ONLY : 0) | (backdrop ? FLAG_BACKDROP : 0)
+                | (container ? FLAG_CONTAINER : 0);
         GuiRenderState state = accessor.nova$state();
         Matrix3x2f pose = new Matrix3x2f(context.getMatrices());
         state.addSimpleElement(new Element(pose, x, y, width, height, rTL, rTR, rBR, rBL,
@@ -411,10 +476,11 @@ public final class SdfRenderer {
             int packedRadii = packRadii(this.rTL, this.rTR, this.rBR, this.rBL);
 
             // Meta channels: x = material id, y = sheen gain, z = flags. All values are stored
-            // in the normalized -1..1 range the byte Normal attribute can carry.
+            // in the normalized -1..1 range the byte Normal attribute can carry; flags use
+            // 0.125 steps so 4 bits (0..15) survive the byte quantization.
             float nx = -1.0F + this.materialId * (2.0F / 3.0F);
             float ny = -1.0F + 2.0F * Math.max(0.0F, Math.min(1.0F, this.sheen));
-            float nz = -1.0F + this.flags * 0.25F;
+            float nz = -1.0F + this.flags * 0.125F;
 
             vertex(consumer, -PAD, -PAD, this.leftColor, packedWidth, packedHeight,
                     packedThickness, packedRadii, nx, ny, nz);

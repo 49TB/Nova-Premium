@@ -82,9 +82,10 @@ public abstract class PressableWidgetMixin {
         }
         float radius = Math.min(Math.max(5.0F, Theme.cornerRadius() * 0.65F), height / 2.0F);
         int fillRight = highlighted ? ColorUtils.lerp(fill, Theme.primary(), 0.14F) : fill;
-        // Material SDF surface: active Liquid Glass / Gold / Silver / Diamond with backdrop.
-        SdfRenderer.panel(context, x, y, width, height, radius, Theme.material(), fill, fillRight,
-                Theme.borderThickness(), true);
+        // Smoked-obsidian container with the active Liquid Glass / Gold / Silver / Diamond
+        // material on its 8px bevel rim; the button label stays high-contrast in every theme.
+        SdfRenderer.container(context, x, y, width, height, radius, Theme.material(), fill,
+                fillRight, Theme.borderThickness());
         if (enabled && highlighted) {
             RenderUtils.glow(context, x, y, width, height, radius,
                     Theme.glow(46), 4, 6.0F);
@@ -93,8 +94,8 @@ public abstract class PressableWidgetMixin {
         }
 
         float labelWidth = RenderUtils.textWidth(textRenderer, label.getString());
-        int labelColor = !enabled ? 0xFF7C8899 : highlighted ? 0xFFFFFFFF : 0xFFE8E8F0;
+        int labelColor = !enabled ? 0xFF94A0B4 : highlighted ? 0xFFFFFFFF : 0xFFF8FAFC;
         RenderUtils.text(context, textRenderer, label.getString(),
-                x + (width - labelWidth) / 2.0F, y + (height - 8) / 2.0F, labelColor, false);
+                x + (width - labelWidth) / 2.0F, y + (height - 8) / 2.0F, labelColor, true);
     }
 }

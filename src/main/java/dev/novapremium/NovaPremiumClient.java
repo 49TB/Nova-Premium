@@ -23,7 +23,7 @@ public final class NovaPremiumClient implements ClientModInitializer {
     public static final String MOD_ID = "novapremium";
     public static final String NAME = "Nova Premium";
     /** Release rule: keep this in sync with mod_version and fabric.mod.json. */
-    public static final String VERSION = "2.7.2";
+    public static final String VERSION = "2.8.0";
     public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
     private static NovaPremiumClient instance;
