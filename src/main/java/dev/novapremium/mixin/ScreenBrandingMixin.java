@@ -12,6 +12,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,10 +26,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>
  * {@code Screen.renderWithTooltip} is the one method every menu passes through, after its
  * background, widgets and deferred tooltips have been submitted. Injecting at its tail means
- * the mark sits above the screen's own chrome without replacing any screen class, so the
- * inventory, pause menu, server list, title screen and ClickGUI all get the same bottom-right
- * branding. The logo texture is shared with the splash screen and the HUD watermark and keeps
- * its linear sampler, so it stays crisp at this small size.
+ * the mark sits above the screen's own chrome without replacing any screen class, so every
+ * menu gets the same compact branding. The plate sits bottom-right by default and moves to the
+ * free top-left corner on the title screen (copyright line), the multiplayer screen (Back
+ * button) and the world list (bottom button row). The logo texture is shared with the splash
+ * screen and the HUD watermark and keeps its linear sampler, so it stays crisp at this small
+ * size.
  */
 @Mixin(Screen.class)
 public abstract class ScreenBrandingMixin {
@@ -62,9 +67,17 @@ public abstract class ScreenBrandingMixin {
 
         int width = context.getScaledWindowWidth();
         int height = context.getScaledWindowHeight();
-        float x = width - MARGIN - plateWidth;
-        float y = height - MARGIN - PLATE_HEIGHT;
-        if (x < MARGIN || y < MARGIN) {
+        // Screens that own the bottom-right corner move the plate to the empty top-left corner:
+        // the title screen has the copyright line there, the multiplayer screen has its Back
+        // button, and the world list fills the bottom row with buttons. Every other menu keeps
+        // the plate bottom-right.
+        boolean topLeft = client.currentScreen instanceof TitleScreen
+                || client.currentScreen instanceof MultiplayerScreen
+                || client.currentScreen instanceof SelectWorldScreen;
+        float x = topLeft ? MARGIN : width - MARGIN - plateWidth;
+        float y = topLeft ? MARGIN : height - MARGIN - PLATE_HEIGHT;
+        if (x < MARGIN || y < MARGIN || x + plateWidth > width - MARGIN
+                || y + PLATE_HEIGHT > height - MARGIN) {
             return;
         }
 

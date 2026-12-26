@@ -6,9 +6,14 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import dev.novapremium.NovaPremiumClient;
@@ -75,6 +80,8 @@ public final class SdfRenderer {
     private static final int FLAG_BACKDROP = 2;
     /** Text-bearing container: smoked-obsidian interior at 0.82..0.88 alpha, luxury on bevel. */
     private static final int FLAG_CONTAINER = 4;
+    /** Soft halo quad: smooth SDF falloff from full strength at the shape to zero at spread. */
+    private static final int FLAG_GLOW = 8;
 
     /** Custom vertex format adds a float LineWidth attribute carrying four corner radii. */
     private static final VertexFormat SDF_FORMAT = VertexFormat.builder()
@@ -109,6 +116,11 @@ public final class SdfRenderer {
     /** Real half-res Dual-Kawase blur captured from the main colour buffer this frame. */
     private static GpuTextureView frameBlurView;
     private static GpuSampler frameBlurSampler;
+    /** Always-bound 1x1 sampler so the dev renderer never rejects an unbound uBackdrop. */
+    private static GpuTexture placeholderTexture;
+    private static GpuTextureView placeholderView;
+    private static GpuTextureView framePlaceholderView;
+    private static GpuSampler framePlaceholderSampler;
     private static boolean backdropAvailable;
 
     private SdfRenderer() {
@@ -206,6 +218,12 @@ public final class SdfRenderer {
             frameBlurView = blurView;
             frameBlurSampler = blurSampler;
             backdropAvailable = hasBlurBackdrop || hasWallpaperBackdrop;
+            // Even when no real backdrop exists (early startup, missing wallpaper), bind a
+            // tiny dark placeholder to uBackdrop. The shader skips sampling while
+            // uHasBackdrop is 0, and the development renderer requires every declared
+            // sampler to be bound, so this keeps the pipeline valid in all cases.
+            framePlaceholderView = placeholderView();
+            framePlaceholderSampler = framePlaceholderView != null ? linearSampler() : null;
 
             FrameUniforms uniforms = new FrameUniforms(
                     screenWidth, screenHeight, time, Math.max(0.0F, Theme.sheenIntensity()),
@@ -220,7 +238,38 @@ public final class SdfRenderer {
             frameBackdrop = null;
             frameBlurView = null;
             frameBlurSampler = null;
+            framePlaceholderView = null;
+            framePlaceholderSampler = null;
         }
+    }
+
+    /** Lazily creates the 1x1 dark placeholder texture used when no backdrop is available. */
+    private static GpuTextureView placeholderView() {
+        try {
+            GpuDevice device = RenderSystem.getDevice();
+            if (device == null) {
+                return null;
+            }
+            if (placeholderView == null || placeholderTexture == null
+                    || placeholderTexture.isClosed()) {
+                placeholderTexture = device.createTexture(() -> "Nova SDF placeholder backdrop",
+                        GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
+                        TextureFormat.RGBA8, 1, 1, 1, 1);
+                CommandEncoder encoder = device.createCommandEncoder();
+                encoder.clearColorTexture(placeholderTexture, 0xFF10141C);
+                placeholderView = device.createTextureView(placeholderTexture);
+            }
+            return placeholderView;
+        } catch (RuntimeException exception) {
+            NovaPremiumClient.LOGGER.debug("SDF placeholder backdrop unavailable: {}",
+                    exception.getMessage());
+            return null;
+        }
+    }
+
+    private static GpuSampler linearSampler() {
+        return RenderSystem.getSamplerCache() == null ? null
+                : RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
     }
 
     /** Binds the frame UBO and refractive backdrop sampler for one SDF draw call. */
@@ -248,6 +297,8 @@ public final class SdfRenderer {
                         && backdrop.getSampler() != null) {
                     pass.bindTexture("uBackdrop", backdrop.getGlTextureView(),
                             backdrop.getSampler());
+                } else if (framePlaceholderView != null && framePlaceholderSampler != null) {
+                    pass.bindTexture("uBackdrop", framePlaceholderView, framePlaceholderSampler);
                 }
             }
         } catch (RuntimeException exception) {
@@ -377,6 +428,37 @@ public final class SdfRenderer {
                 Math.max(0.0F, Math.min(1.0F, sheen)), false, true, true);
     }
 
+    /**
+     * Soft bloom around a rounded rectangle, shaded as a single quad. The quad is expanded by
+     * {@code spread} pixels and the fragment shader fades the glow smoothly from full strength
+     * at the shape boundary to zero at the outer edge, so the halo is band-free.
+     *
+     * @return true when the SDF glow was queued; false when the caller should draw its own
+     *         fallback (pipeline not compiled yet, or the context cannot carry SDF elements)
+     */
+    public static boolean glow(DrawContext context, float x, float y, float width, float height,
+                               float radius, int color, float spread) {
+        if (width <= 0.0F || height <= 0.0F || spread <= 0.0F) {
+            return true;
+        }
+        if (!isReady() || !(context instanceof DrawContextAccessor accessor)) {
+            return false;
+        }
+        ScreenRect scissor = context instanceof ScissorProvider provider
+                ? provider.nova$currentScissor() : null;
+        if (scissor != null && (scissor.width() <= 0 || scissor.height() <= 0)) {
+            return true;
+        }
+        float outerRadius = radius + spread;
+        GuiRenderState state = accessor.nova$state();
+        Matrix3x2f pose = new Matrix3x2f(context.getMatrices());
+        state.addSimpleElement(new Element(pose, x - spread, y - spread,
+                width + spread * 2.0F, height + spread * 2.0F, outerRadius, outerRadius,
+                outerRadius, outerRadius, 0.0F, color, color, 0, 1.0F, FLAG_GLOW, scissor,
+                spread));
+        return true;
+    }
+
     /** Material panel with per-corner radii (top-left, top-right, bottom-right, bottom-left). */
     public static void panelRounded(DrawContext context, float x, float y, float width, float height,
                                     float topLeft, float topRight, float bottomRight, float bottomLeft,
@@ -404,8 +486,15 @@ public final class SdfRenderer {
                                int leftColor, int rightColor, SurfaceMaterial material,
                                float sheen, boolean borderOnly, boolean backdrop,
                                boolean container) {
-        if (width <= 0.0F || height <= 0.0F || !isReady()
-                || !(context instanceof DrawContextAccessor accessor)) {
+        if (width <= 0.0F || height <= 0.0F) {
+            return;
+        }
+        // If the SDF pipeline is unavailable (early startup frames, a driver that rejects
+        // the shader, or a failed resource reload), fall back to the CPU rounded-rect
+        // rasteriser so a plate can never vanish and leave icons or labels floating.
+        if (!isReady() || !(context instanceof DrawContextAccessor accessor)) {
+            paintFallback(context, x, y, width, height, rTL, thickness, leftColor, rightColor,
+                    borderOnly, container);
             return;
         }
         ScreenRect scissor = context instanceof ScissorProvider provider
@@ -418,7 +507,31 @@ public final class SdfRenderer {
         GuiRenderState state = accessor.nova$state();
         Matrix3x2f pose = new Matrix3x2f(context.getMatrices());
         state.addSimpleElement(new Element(pose, x, y, width, height, rTL, rTR, rBR, rBL,
-                thickness, leftColor, rightColor, material.shaderId(), sheen, flags, scissor));
+                thickness, leftColor, rightColor, material.shaderId(), sheen, flags, scissor,
+                0.0F));
+    }
+
+    /**
+     * Emergency CPU plate used only when the SDF pipeline cannot render. Containers keep a
+     * dark smoked fill at 0.86 alpha with a subtle light rim so labels stay readable.
+     */
+    private static void paintFallback(DrawContext context, float x, float y, float width,
+                                      float height, float radius, float thickness,
+                                      int leftColor, int rightColor, boolean borderOnly,
+                                      boolean container) {
+        int mid = ColorUtils.lerp(leftColor, rightColor, 0.5F);
+        if (borderOnly) {
+            int stroke = ColorUtils.alpha(mid) < 60 ? ColorUtils.rgba(0xE6ECF5, 70) : mid;
+            RenderUtils.fallbackRoundedBorder(context, x, y, width, height, radius,
+                    Math.max(1.0F, thickness), stroke);
+            return;
+        }
+        int fill = container ? 0xDC000000 | (0x0F1218) : mid;
+        RenderUtils.fallbackRoundedRect(context, x, y, width, height, radius, fill);
+        if (thickness > 0.05F) {
+            RenderUtils.fallbackRoundedBorder(context, x, y, width, height, radius,
+                    Math.max(1.0F, thickness), ColorUtils.rgba(0xE6ECF5, 70));
+        }
     }
 
     /* ---------------------------------------------------------------- element */
@@ -441,13 +554,15 @@ public final class SdfRenderer {
         private final int materialId;
         private final float sheen;
         private final int flags;
+        /** Halo falloff width in GUI pixels; only read when {@code flags} has FLAG_GLOW. */
+        private final float spread;
         private final ScreenRect scissorArea;
         private final ScreenRect bounds;
 
         private Element(Matrix3x2f pose, float x, float y, float width, float height,
                         float rTL, float rTR, float rBR, float rBL, float thickness,
                         int leftColor, int rightColor, int materialId, float sheen, int flags,
-                        ScreenRect scissorArea) {
+                        ScreenRect scissorArea, float spread) {
             this.pose = pose;
             this.x = x;
             this.y = y;
@@ -463,6 +578,7 @@ public final class SdfRenderer {
             this.materialId = materialId;
             this.sheen = sheen;
             this.flags = flags;
+            this.spread = spread;
             this.scissorArea = scissorArea;
             this.bounds = boundsOf(pose, x - PAD, y - PAD,
                     width + PAD * 2.0F, height + PAD * 2.0F);
@@ -473,6 +589,8 @@ public final class SdfRenderer {
             int packedWidth = packInt(this.width * SIZE_SCALE);
             int packedHeight = packInt(this.height * SIZE_SCALE);
             int packedThickness = packInt(this.thickness * THICKNESS_SCALE);
+            // UV2 carries border thickness in x and the halo falloff width in y (quarter-pixels).
+            int packedSpread = packInt(this.spread * SIZE_SCALE);
             int packedRadii = packRadii(this.rTL, this.rTR, this.rBR, this.rBL);
 
             // Meta channels: x = material id, y = sheen gain, z = flags. All values are stored
@@ -483,23 +601,23 @@ public final class SdfRenderer {
             float nz = -1.0F + this.flags * 0.125F;
 
             vertex(consumer, -PAD, -PAD, this.leftColor, packedWidth, packedHeight,
-                    packedThickness, packedRadii, nx, ny, nz);
+                    packedThickness, packedSpread, packedRadii, nx, ny, nz);
             vertex(consumer, -PAD, this.height + PAD, this.leftColor, packedWidth, packedHeight,
-                    packedThickness, packedRadii, nx, ny, nz);
+                    packedThickness, packedSpread, packedRadii, nx, ny, nz);
             vertex(consumer, this.width + PAD, this.height + PAD, this.rightColor, packedWidth,
-                    packedHeight, packedThickness, packedRadii, nx, ny, nz);
-            vertex(consumer, this.width + PAD, -PAD, this.rightColor, packedWidth, packedHeight,
-                    packedThickness, packedRadii, nx, ny, nz);
+                    packedHeight, packedThickness, packedSpread, packedRadii, nx, ny, nz);
+            vertex(consumer, this.width + PAD, -PAD, this.rightColor, packedWidth,
+                    packedHeight, packedThickness, packedSpread, packedRadii, nx, ny, nz);
         }
 
         private void vertex(VertexConsumer consumer, float localX, float localY, int color,
                             int packedWidth, int packedHeight, int packedThickness,
-                            int packedRadii, float nx, float ny, float nz) {
+                            int packedSpread, int packedRadii, float nx, float ny, float nz) {
             consumer.vertex(this.pose, this.x + localX, this.y + localY)
                     .texture(localX, localY)
                     .color(color)
                     .overlay(packedWidth, packedHeight)
-                    .light(packedThickness, 0)
+                    .light(packedThickness, packedSpread)
                     .normal(nx, ny, nz)
                     .lineWidth((float) packedRadii);
         }

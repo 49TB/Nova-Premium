@@ -4,6 +4,8 @@ import dev.novapremium.NovaPremiumClient;
 import dev.novapremium.config.ConfigManager;
 import dev.novapremium.module.Category;
 import dev.novapremium.module.Module;
+import dev.novapremium.module.ModuleManager;
+import dev.novapremium.module.modules.ClickGuiModule;
 import dev.novapremium.module.modules.ThemeModule;
 import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.module.setting.ColorSetting;
@@ -314,15 +316,22 @@ public final class ClickGuiScreen extends Screen {
         this.hudButtonX = this.panelX + this.panelWidth - HEADER_PADDING - HUD_BUTTON_WIDTH;
         this.hudButtonY = this.panelY + (HEADER_HEIGHT - HUD_BUTTON_HEIGHT) / 2.0F;
 
-        float searchLeft = brandRight + 12.0F;
+        // The logo badge extends 10px past the wordmark, so leave a real 14px gap before the
+        // search pill. On very narrow windows the search hides instead of collapsing to a
+        // sliver that the icon and placeholder would spill out of.
+        float searchLeft = brandRight + 24.0F;
         float searchRight = this.hudButtonX - 12.0F;
         float room = Math.max(0.0F, searchRight - searchLeft);
         this.searchHeight = SEARCH_HEIGHT;
         this.searchY = this.panelY + (HEADER_HEIGHT - this.searchHeight) / 2.0F;
-        this.searchWidth = Math.min(232.0F, room);
+        this.searchWidth = room >= 96.0F ? Math.min(232.0F, room) : 0.0F;
         float centered = this.panelX + (this.panelWidth - this.searchWidth) / 2.0F;
         this.searchX = MathHelper.clamp(centered, searchLeft,
                 Math.max(searchLeft, searchRight - this.searchWidth));
+        if (this.searchWidth <= 0.0F) {
+            // A hidden field must never keep focus or filter the grid invisibly.
+            this.searchFocused = false;
+        }
 
         // Sidebar group label.
         this.sidebarLabelX = this.panelX + 18.0F;
@@ -345,10 +354,10 @@ public final class ClickGuiScreen extends Screen {
         float tabsTop = this.sidebarLabelY + 16.0F;
         float tabsBottom = this.panelY + this.panelHeight - FOOTER_HEIGHT - 8.0F;
         int tabCount = Category.values().length;
-        float tabGap = 3.0F;
         float tabSpace = Math.max(20.0F, tabsBottom - tabsTop);
+        float tabGap = tabSpace < 130.0F ? 1.5F : 3.0F;
         float tabHeight = MathHelper.clamp((tabSpace - (tabCount - 1) * tabGap) / tabCount,
-                11.0F, 26.0F);
+                9.0F, 26.0F);
         float tabY = tabsTop;
         for (Category value : Category.values()) {
             this.tabs.add(new Tab(value, tabsX, tabY, tabsWidth, tabHeight));
@@ -488,7 +497,7 @@ public final class ClickGuiScreen extends Screen {
         if (NovaPremiumClient.getModuleManager() == null) {
             return result;
         }
-        String needle = this.query.trim().toLowerCase();
+        String needle = searchActive() ? this.query.trim().toLowerCase() : "";
         // A search in the top bar is global; the category filter only applies when empty.
         List<Module> source = needle.isEmpty()
                 ? NovaPremiumClient.getModuleManager().getModules(this.category)
@@ -504,6 +513,11 @@ public final class ClickGuiScreen extends Screen {
             }
         }
         return result;
+    }
+
+    /** Whether a non-empty query is actively filtering; a hidden search never filters. */
+    private boolean searchActive() {
+        return this.searchWidth > 0.0F && !this.query.isEmpty();
     }
 
     /* --------------------------------------------------------------- render */
@@ -614,34 +628,36 @@ public final class ClickGuiScreen extends Screen {
         // Search pill: material surface with a drawn magnifying-glass icon.
         boolean searchHover = isInside(mouseX, mouseY, this.searchX, this.searchY,
                 this.searchWidth, this.searchHeight);
-        SdfRenderer.container(context, this.searchX, this.searchY, this.searchWidth,
-                this.searchHeight, 12.0F, Theme.material(),
-                ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.78F),
-                ColorUtils.scaleAlpha(Theme.cardBg(), 0.55F), 0.0F);
-        int searchBorder = this.searchFocused ? Theme.accentBorder(190)
-                : searchHover ? Theme.accentBorder(100) : Theme.border();
-        RenderUtils.roundedBorder(context, this.searchX, this.searchY, this.searchWidth,
-                this.searchHeight, 10.0F, 1.0F, searchBorder);
+        if (this.searchWidth > 0.0F) {
+            SdfRenderer.container(context, this.searchX, this.searchY, this.searchWidth,
+                    this.searchHeight, 12.0F, Theme.material(),
+                    ColorUtils.scaleAlpha(Theme.sidebarBg(), 0.78F),
+                    ColorUtils.scaleAlpha(Theme.cardBg(), 0.55F), 0.0F);
+            int searchBorder = this.searchFocused ? Theme.accentBorder(190)
+                    : searchHover ? Theme.accentBorder(100) : Theme.border();
+            RenderUtils.roundedBorder(context, this.searchX, this.searchY, this.searchWidth,
+                    this.searchHeight, 10.0F, 1.0F, searchBorder);
 
-        int iconColor = this.searchFocused ? Theme.primary(240)
-                : searchHover ? ColorUtils.rgba(0xDCE4F0, 235) : ColorUtils.rgba(0xB0BAC9, 220);
-        drawMagnifier(context, this.searchX + 14.0F,
-                this.searchY + this.searchHeight / 2.0F, iconColor);
+            int iconColor = this.searchFocused ? Theme.primary(240)
+                    : searchHover ? ColorUtils.rgba(0xDCE4F0, 235) : ColorUtils.rgba(0xB0BAC9, 220);
+            drawMagnifier(context, this.searchX + 14.0F,
+                    this.searchY + this.searchHeight / 2.0F, iconColor);
 
-        String field;
-        int fieldColor;
-        if (this.query.isEmpty() && !this.searchFocused) {
-            field = SEARCH_PLACEHOLDER;
-            fieldColor = ColorUtils.rgba(0xB0BAC9, 225);
-        } else {
-            boolean caret = this.searchFocused && System.currentTimeMillis() / 500L % 2L == 0L;
-            field = this.query + (caret ? "|" : "");
-            fieldColor = TEXT_PRIMARY;
+            String field;
+            int fieldColor;
+            if (this.query.isEmpty() && !this.searchFocused) {
+                field = SEARCH_PLACEHOLDER;
+                fieldColor = ColorUtils.rgba(0xB0BAC9, 225);
+            } else {
+                boolean caret = this.searchFocused && System.currentTimeMillis() / 500L % 2L == 0L;
+                field = this.query + (caret ? "|" : "");
+                fieldColor = TEXT_PRIMARY;
+            }
+            RenderUtils.text(context, textRenderer,
+                    RenderUtils.fit(textRenderer, field, this.searchWidth - 36.0F),
+                    this.searchX + 25.0F, this.searchY + (this.searchHeight - 8.0F) / 2.0F,
+                    fieldColor, true);
         }
-        RenderUtils.text(context, textRenderer,
-                RenderUtils.fit(textRenderer, field, this.searchWidth - 36.0F),
-                this.searchX + 25.0F, this.searchY + (this.searchHeight - 8.0F) / 2.0F,
-                fieldColor, true);
 
         // HUD editor button: rounded, theme-tinted; inert on the title screen where there is
         // no world to preview the HUD against.
@@ -738,7 +754,7 @@ public final class ClickGuiScreen extends Screen {
                             float offset) {
         updateGridScroll();
 
-        String heading = this.query.isEmpty() ? this.category.getDisplayName() : "Search";
+        String heading = searchActive() ? "Search" : this.category.getDisplayName();
         RenderUtils.scaledText(context, textRenderer, heading, this.contentX + offset,
                 this.contentY + 4.0F, 1.1F, TEXT_PRIMARY, true);
         String summary = this.matchCount == 1 ? "1 module" : this.matchCount + " modules";
@@ -785,7 +801,7 @@ public final class ClickGuiScreen extends Screen {
                                   float viewportHeight) {
         String title;
         String hint = null;
-        if (!this.query.isEmpty()) {
+        if (searchActive()) {
             title = this.filterEnabledOnly
                     ? "No enabled modules match \"" + this.query + "\""
                     : "No modules match \"" + this.query + "\"";
@@ -1601,7 +1617,14 @@ public final class ClickGuiScreen extends Screen {
 
     private void renderFooter(DrawContext context, TextRenderer textRenderer) {
         float textY = this.panelY + this.panelHeight - 17.0F;
-        String hint = "Right-click: settings  |  RSHIFT: close";
+        // The close hint follows the live ClickGUI keybind instead of assuming the default.
+        String closeKey = "RSHIFT";
+        ModuleManager manager = NovaPremiumClient.getModuleManager();
+        ClickGuiModule clickGuiModule = manager == null ? null : manager.get(ClickGuiModule.class);
+        if (clickGuiModule != null && clickGuiModule.getKeybind() != KeyNames.NONE) {
+            closeKey = clickGuiModule.getKeybindName();
+        }
+        String hint = "Right-click: settings  |  " + closeKey + ": close";
         float hintWidth = RenderUtils.textWidth(textRenderer, hint);
         float hintX = this.panelX + this.panelWidth - HEADER_PADDING - hintWidth;
         String footer = "Nova Premium v" + NovaPremiumClient.VERSION;

@@ -79,11 +79,14 @@ public abstract class TitleScreenMixin {
         float badgeHeight = logoHeight + 16.0F;
         float badgeX = centerX - badgeWidth / 2.0F;
         float badgeY = logoTop - 8.0F;
-        dev.novapremium.util.SdfRenderer.panel(context, badgeX, badgeY, badgeWidth, badgeHeight,
+        // Deep smoked-glass tile: the material lives on the outer bevel, the interior stays
+        // dark obsidian with a faint refracting wallpaper veil so the white mark pops.
+        dev.novapremium.util.SdfRenderer.container(context, badgeX, badgeY, badgeWidth,
+                badgeHeight,
                 Math.min(Theme.cornerRadius() * 1.35F, Math.min(badgeWidth, badgeHeight) / 2.0F),
-                Theme.material(), dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardBg(), 0.58F),
-                dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardHoverBg(), 0.72F),
-                Math.max(1.0F, Theme.borderThickness()), true);
+                Theme.material(), dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardBg(), 0.86F),
+                dev.novapremium.util.ColorUtils.scaleAlpha(Theme.cardHoverBg(), 0.86F),
+                Math.max(1.0F, Theme.borderThickness()));
         Logo.drawCentered(context, centerX, logoTop, logoHeight, 1.0F, true);
         Brand.tagline(context, textRenderer, centerX, logoBottom + 7.0F, 1.0F);
         // Short theme-accent underline that ties the header to the active palette.

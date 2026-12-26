@@ -6,6 +6,7 @@ import dev.novapremium.account.AccountType;
 import dev.novapremium.account.MicrosoftAuth;
 import dev.novapremium.account.MicrosoftAuthManager;
 import dev.novapremium.account.SavedAccount;
+import dev.novapremium.util.BackdropBlurRenderer;
 import dev.novapremium.util.Brand;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
@@ -164,19 +165,24 @@ public final class AccountManagerScreen extends Screen {
     /* ---------------------------------------------------------------- layout */
 
     private void layout() {
-        float availableWidth = Math.max(320.0F, this.width - 20.0F);
-        float availableHeight = Math.max(230.0F, this.height - 20.0F);
-        this.panelWidth = Math.min(PANEL_MAX_WIDTH, availableWidth);
-        this.panelHeight = Math.min(PANEL_MAX_HEIGHT, availableHeight);
+        // Always stay inside a 10px edge inset, even on very small or heavily scaled windows.
+        float availableWidth = Math.max(1.0F, this.width - 20.0F);
+        float availableHeight = Math.max(1.0F, this.height - 20.0F);
+        this.panelWidth = Math.max(1.0F, Math.min(PANEL_MAX_WIDTH, availableWidth));
+        this.panelHeight = Math.max(1.0F, Math.min(PANEL_MAX_HEIGHT, availableHeight));
         this.panelX = (this.width - this.panelWidth) / 2.0F;
         this.panelY = (this.height - this.panelHeight) / 2.0F;
         this.contentTop = this.panelY + HEADER_HEIGHT;
         this.contentBottom = this.panelY + this.panelHeight - FOOTER_HEIGHT;
 
+        // Two columns share the panel width so neither can ever cross the modal edge: the
+        // preferred split is 38% (96..204px), capped at half of the usable interior.
+        float columnRoom = Math.max(1.0F, this.panelWidth - PADDING * 3.0F);
         this.leftX = this.panelX + PADDING;
-        this.leftWidth = MathHelper.clamp(this.panelWidth * 0.38F, 148.0F, 204.0F);
+        this.leftWidth = Math.min(MathHelper.clamp(this.panelWidth * 0.38F, 96.0F, 204.0F),
+                Math.max(1.0F, columnRoom * 0.5F));
         this.rightX = this.leftX + this.leftWidth + PADDING;
-        this.rightWidth = Math.max(120.0F, this.panelX + this.panelWidth - PADDING - this.rightX);
+        this.rightWidth = Math.max(1.0F, this.panelX + this.panelWidth - PADDING - this.rightX);
 
         this.activeCardY = this.contentTop + 20.0F;
         this.listX = this.leftX;
@@ -223,6 +229,9 @@ public final class AccountManagerScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        // Capture and blur Minecraft's main colour buffer once for this frame so the modal
+        // glass refracts the real background, like the ClickGUI.
+        BackdropBlurRenderer.captureBackdrop();
         layout();
         // Every widget is painted by renderChrome: the text fields must be drawn inside their
         // plates and clipped to them, which a plain super.render cannot do.

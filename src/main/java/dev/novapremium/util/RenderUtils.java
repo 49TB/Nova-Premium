@@ -217,6 +217,18 @@ public final class RenderUtils {
         return MinecraftClient.getInstance() != null && SdfRenderer.isReady();
     }
 
+    /** CPU-only rounded rectangle used by {@link SdfRenderer} when its pipeline is unavailable. */
+    static void fallbackRoundedRect(DrawContext context, float x, float y, float width,
+                                    float height, float radius, int color) {
+        paint(context, x, y, width, height, radius, color, 0.0F);
+    }
+
+    /** CPU-only rounded outline used by {@link SdfRenderer} when its pipeline is unavailable. */
+    static void fallbackRoundedBorder(DrawContext context, float x, float y, float width,
+                                      float height, float radius, float thickness, int color) {
+        paint(context, x, y, width, height, radius, color, Math.max(1.0F, thickness));
+    }
+
     /** Anti-aliased rounded rectangle. Radius is clamped to half of the shorter side. */
     public static void roundedRect(DrawContext context, float x, float y, float width, float height, float radius, int color) {
         if (useSdf()) {
@@ -440,8 +452,9 @@ public final class RenderUtils {
     }
 
     /**
-     * Draws a soft neon bloom around a rectangle by stacking expanding rounded rects with
-     * decreasing alpha. The layers are anti-aliased too, so the halo has no hard edge.
+     * Draws a soft neon bloom around a rectangle. The SDF path is one halo quad with a smooth
+     * falloff; only the early-startup CPU fallback stacks {@code layers} expanding rounded rects
+     * with decreasing alpha (anti-aliased too, so the halo has no hard edge).
      */
     public static void glow(DrawContext context, float x, float y, float width, float height, float radius, int color, int layers, float spread) {
         if (layers <= 0 || spread <= 0.0F) {
@@ -451,8 +464,14 @@ public final class RenderUtils {
         if (baseAlpha <= 0) {
             return;
         }
+        // Glows are light, not material surfaces, so they never go through the material
+        // shading path. One SDF halo quad draws a smooth falloff; the CPU layer stack below
+        // is only the early-startup fallback for frames before the shader is compiled.
+        if (SdfRenderer.glow(context, x, y, width, height, radius,
+                (color & 0xFFFFFF) | Math.round(baseAlpha * 0.62F) << 24, spread)) {
+            return;
+        }
         int rgb = color & 0xFFFFFF;
-        boolean sdf = useSdf();
         for (int layer = layers; layer >= 1; layer--) {
             float expand = spread * layer / layers;
             float strength = 1.0F - (layer - 1) / (float) layers;
@@ -466,11 +485,7 @@ public final class RenderUtils {
             float glowHeight = height + expand * 2.0F;
             float glowRadius = radius + expand;
             int glowColor = alpha << 24 | rgb;
-            if (sdf) {
-                SdfRenderer.rect(context, glowX, glowY, glowWidth, glowHeight, glowRadius, glowColor);
-            } else {
-                paint(context, glowX, glowY, glowWidth, glowHeight, glowRadius, glowColor, 0.0F);
-            }
+            paint(context, glowX, glowY, glowWidth, glowHeight, glowRadius, glowColor, 0.0F);
         }
     }
 

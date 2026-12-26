@@ -107,15 +107,30 @@ public final class HudEditorScreen extends Screen {
         }
 
         // Chrome is drawn after the elements so HUD content never covers the editor text.
-        RenderUtils.text(context, textRenderer, "HUD Editor", 10.0F, 9.0F, 0xFFF4F4F8, false);
-        RenderUtils.roundedHorizontalGradient(context, 10.0F, 19.0F,
-                Math.min(64.0F, this.width - 20.0F), 2.0F, 1.0F, Theme.left(190), Theme.right(190));
-        RenderUtils.text(context, textRenderer, "Drag elements - they snap to edges and each other",
-                10.0F, 24.0F, ColorUtils.rgba(0x8B95A6, 220), false);
-        RenderUtils.text(context, textRenderer, "Label, background and colours: use the selected element's bar",
-                10.0F, 35.0F, ColorUtils.rgba(0x6C7787, 200), false);
-        RenderUtils.text(context, textRenderer, "Grey elements are switched off - right click any element to toggle it",
-                10.0F, 46.0F, ColorUtils.rgba(0x6C7787, 200), false);
+        // A smoked-glass plate keeps the instructions readable over bright game scenes; its
+        // width stops before the Reset / Done buttons so the two never overlap.
+        String hint1 = "Drag elements - they snap to edges and each other";
+        String hint2 = "Label, background and colours: use the selected element's bar";
+        String hint3 = "Grey elements are switched off - right click any element to toggle it";
+        float hintWidth = Math.max(RenderUtils.textWidth(textRenderer, hint1),
+                Math.max(RenderUtils.textWidth(textRenderer, hint2),
+                        RenderUtils.textWidth(textRenderer, hint3)));
+        float plateRoom = Math.max(120.0F, this.width - 122.0F);
+        float plateWidth = Math.min(plateRoom, Math.max(180.0F, hintWidth + 20.0F));
+        SdfRenderer.container(context, 4.0F, 3.0F, plateWidth, 57.0F, 8.0F, Theme.material(),
+                ColorUtils.rgba(0x0B0C10, 224), ColorUtils.rgba(0x11131A, 224), 1.0F);
+        RenderUtils.text(context, textRenderer, "HUD Editor", 12.0F, 9.0F, 0xFFF8FAFC, true);
+        RenderUtils.roundedHorizontalGradient(context, 12.0F, 19.0F,
+                Math.min(64.0F, plateWidth - 16.0F), 2.0F, 1.0F, Theme.left(190), Theme.right(190));
+        RenderUtils.text(context, textRenderer,
+                RenderUtils.fit(textRenderer, hint1, plateWidth - 16.0F),
+                12.0F, 25.0F, ColorUtils.rgba(0xB0BAC9, 235), true);
+        RenderUtils.text(context, textRenderer,
+                RenderUtils.fit(textRenderer, hint2, plateWidth - 16.0F),
+                12.0F, 36.0F, ColorUtils.rgba(0x9AA6B6, 225), true);
+        RenderUtils.text(context, textRenderer,
+                RenderUtils.fit(textRenderer, hint3, plateWidth - 16.0F),
+                12.0F, 47.0F, ColorUtils.rgba(0x8B95A6, 220), true);
 
         if (this.guideX != null) {
             context.fill(Math.round(this.guideX), 0, Math.round(this.guideX) + 1, this.height, Theme.primary(130));

@@ -13,7 +13,7 @@ import net.minecraft.util.math.MathHelper;
  * or spacing change in the client's identity only has to be made once.
  */
 public final class Brand {
-    /** Bottom-corner branding, e.g. {@code Nova Premium v2.8.0}. */
+    /** Corner branding plate, e.g. {@code Nova Premium v2.9.0}. */
     public static final String FOOTER = "Nova Premium v" + NovaPremiumClient.VERSION;
 
     /** The startup/home screen subtitle, exactly as the client is named. */

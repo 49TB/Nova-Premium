@@ -1,7 +1,7 @@
 #version 330
 
 /*
- * Nova Premium flagship SDF shader (v2.8.0).
+ * Nova Premium flagship SDF shader (v2.9.0).
  *
  * Every rounded rectangle is shaded from its exact signed distance field with real 3D
  * bevel surface normals, physically based GGX specular highlights, Schlick Fresnel and a
@@ -10,6 +10,7 @@
  *   - flat interior: N = vec3(0, 0, 1) with a very subtle micro-ripple
  *   - outer 8px bevel: N = normalize(vec3(grad * sin(bevelAngle), cos(bevelAngle)))
  *   - view vector V = vec3(0, 0, 1), reflection R = reflect(-V, N), env = sampleEnvMap(R)
+ *   - FLAG_GLOW quads use the same SDF with a smoothstep halo falloff for band-free bloom
  *
  * Text-bearing containers (FLAG_CONTAINER) always keep a deep, low-luminance smoked
  * obsidian interior (0.05, 0.06, 0.08) at 0.82..0.88 alpha. The sampled backdrop is
@@ -56,6 +57,7 @@ out vec4 fragColor;
 const int FLAG_BORDER_ONLY = 1;
 const int FLAG_BACKDROP = 2;
 const int FLAG_CONTAINER = 4;
+const int FLAG_GLOW = 8;
 
 const float PI = 3.14159265;
 const float BEVEL_WIDTH = 8.0;
@@ -212,12 +214,13 @@ vec3 shadeGlass(vec3 base, vec3 N, vec3 V, vec3 env, vec2 screenUv, float NdV,
         color += mix(vec3(0.86, 0.94, 1.00), vec3(0.72, 0.62, 1.00), 0.45)
                 * F * bevelBand * 0.55 * sheen;
     } else {
-        // Active pills, selected badges and hover highlights keep the vivid accent fill.
+        // Accent fills (toggles, badges, chips, subtle fills) keep their chosen colour as
+        // the interior; the glass response builds up on the outer bevel and bright rims.
         color = base;
         if (wantsBackdrop && uHasBackdrop != 0) {
             color = mix(color, refractBackdrop(screenUv, N, 0.02) + base * 0.20, 0.40);
         }
-        color += env * F * 0.45 * sheen;
+        color += env * F * (0.10 + 0.90 * bevelBand) * 0.45 * sheen;
         color += mix(vec3(0.86, 0.94, 1.00), vec3(0.72, 0.62, 1.00), 0.45)
                 * F * bevelBand * 0.70 * sheen;
     }
@@ -241,9 +244,11 @@ vec3 shadeGold(vec3 base, vec3 N, vec3 V, vec3 env, float NdV, float bevelBand,
         color += env * F * (0.10 + 0.90 * bevelBand) * (0.40 + 0.25 * sheen);
         color += F0 * bevelBand * 0.10 * sheen;
     } else {
-        vec3 goldTone = F0 * (0.28 + 0.52 * max(env.g, env.b)) + env * 0.32;
-        color = mix(base, goldTone, 0.35 + 0.35 * richness);
-        color += env * F * 0.45 * sheen;
+        // Accent surfaces stay close to the picked colour, take a small warm tint and keep
+        // the mirror-gold response concentrated on the bevel.
+        vec3 goldTone = F0 * (0.30 + 0.50 * max(env.g, env.b)) + env * 0.30;
+        color = mix(base, goldTone, 0.10 + 0.14 * richness + 0.16 * bevelBand);
+        color += env * F * (0.10 + 0.90 * bevelBand) * 0.45 * sheen;
     }
     vec3 spec = ggxSpecular(N, V, KEY_LIGHT, F0, 0.20, KEY_COLOR)
             + ggxSpecular(N, V, RIM_LIGHT, F0, 0.24, RIM_COLOR);
@@ -264,9 +269,9 @@ vec3 shadeSilver(vec3 base, vec3 N, vec3 V, vec3 env, float NdV, float bevelBand
         color += env * F * (0.11 + 0.89 * bevelBand) * (0.40 + 0.25 * sheen);
         color += F0 * bevelBand * 0.08 * sheen;
     } else {
-        vec3 chromeTone = F0 * (0.30 + 0.42 * max(env.b, env.g)) + env * 0.36;
-        color = mix(base, chromeTone, 0.35 + 0.35 * richness);
-        color += env * F * 0.42 * sheen;
+        vec3 chromeTone = F0 * (0.30 + 0.42 * max(env.b, env.g)) + env * 0.34;
+        color = mix(base, chromeTone, 0.08 + 0.12 * richness + 0.16 * bevelBand);
+        color += env * F * (0.10 + 0.90 * bevelBand) * 0.42 * sheen;
     }
     vec3 spec = ggxSpecular(N, V, KEY_LIGHT, F0, 0.16, KEY_COLOR)
             + ggxSpecular(N, V, RIM_LIGHT, F0, 0.20, RIM_COLOR);
@@ -299,19 +304,22 @@ vec3 shadeDiamond(vec3 base, vec3 N, vec3 V, vec3 env, vec2 screenUv, float NdV,
             vec3 bg = refractBackdrop(screenUv, N, 0.02 * (IOR / 1.5));
             color = mix(color, bg + base * 0.25, 0.42);
         }
-        color += vec3(0.08, 0.14, 0.22) * (0.30 + 0.30 * richness);
-        color += env * F * 0.50 * sheen;
-        color += prismColor * (0.12 + 0.26 * bevelBand) * 0.55 * sheen;
+        color += vec3(0.08, 0.14, 0.22) * (0.06 + 0.94 * bevelBand)
+                * (0.30 + 0.30 * richness);
+        color += env * F * (0.10 + 0.90 * bevelBand) * 0.50 * sheen;
+        color += prismColor * bevelBand * (0.16 + 0.34 * richness) * 0.55 * sheen;
     }
-    // Crisp star glints live on the curved bevel rim only.
-    vec2 sp = vLocal * 0.32;
-    float streakX = pow(max(0.0, 1.0 - abs(fract(sp.x + sin(sp.y * 1.7 + uTime * 0.9) * 0.6)
-            - 0.5) * 2.0), 22.0);
-    float streakY = pow(max(0.0, 1.0 - abs(fract(sp.y + cos(sp.x * 1.3 - uTime * 0.7) * 0.6)
-            - 0.5) * 2.0), 22.0);
-    float twinkle = 0.55 + 0.45 * sin(uTime * 2.7 + floor(sp.x) * 2.1 + floor(sp.y) * 3.7);
-    float glint = clamp((streakX + streakY) * twinkle, 0.0, 1.0);
-    color += vec3(0.90, 0.97, 1.00) * glint * (bevelBand * 0.75 + 0.03) * 0.55 * sheen;
+    // Sparse diamond fire: only a few cells along the curved rim carry a tiny twinkling
+    // four-point star, so the surface never shows a repeating grid or bright stripes.
+    vec2 fireCell = floor(vLocal / 56.0);
+    vec2 fireLocal = fract(vLocal / 56.0) - 0.5;
+    float fireSeed = fract(sin(dot(fireCell, vec2(127.1, 311.7))) * 43758.5453);
+    float fireMask = smoothstep(0.55, 0.85, fireSeed) * bevelBand * bevelBand;
+    float twinkle = 0.55 + 0.45 * sin(uTime * 2.3 + fireSeed * 41.0);
+    float star = exp(-abs(fireLocal.x) * 36.0) * exp(-abs(fireLocal.y) * 7.0)
+            + exp(-abs(fireLocal.y) * 36.0) * exp(-abs(fireLocal.x) * 7.0);
+    color += vec3(0.92, 0.97, 1.00) * clamp(star * fireMask * twinkle, 0.0, 1.0)
+            * 1.20 * sheen;
     vec3 spec = ggxSpecular(N, V, KEY_LIGHT, F0, 0.08, KEY_COLOR)
             + ggxSpecular(N, V, RIM_LIGHT, F0, 0.12, RIM_COLOR);
     color += (spec + env * F * 0.35) * (0.55 + 0.45 * bevelBand) * sheen;
@@ -346,9 +354,11 @@ void shadeBorder(vec3 base, vec3 edgeNormal, vec3 tangent, int materialId, float
     vec3 spec = ggxSpecular(N, V, KEY_LIGHT, F0, 0.14, KEY_COLOR)
             + ggxSpecular(N, V, RIM_LIGHT, F0, 0.18, RIM_COLOR);
 
-    // Subtle animated travelling glint that rides along the hairline.
-    float travel = fract(tangent * 0.010 - uTime * 0.09);
-    float glintOffset = (travel - 0.5) * 10.0;
+    // Subtle travelling glint that rides along each edge's real length instead of
+    // flashing the whole border at once.
+    float along = dot(tangent, vec3(vLocal, 0.0));
+    float travel = fract(along * 0.011 - uTime * 0.085);
+    float glintOffset = (travel - 0.5) * 12.0;
     float pulse = exp(-glintOffset * glintOffset);
 
     vec3 color = base;
@@ -358,14 +368,14 @@ void shadeBorder(vec3 base, vec3 edgeNormal, vec3 tangent, int materialId, float
         color = mix(base, F0 * (0.55 + 0.45 * env.b) + env * 0.45, 0.45);
     } else if (materialId == 3) {
         vec3 prism = 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67)
-                + tangent * 0.006 + inset * 0.10 + uTime * 0.04));
+                + (tangent.x + tangent.y) * 0.006 + inset * 0.10 + uTime * 0.04));
         color = mix(base, prism * 0.9 + env * 0.35, 0.35);
     } else {
         color = mix(base, vec3(0.85, 0.92, 1.0) + base * 0.4, 0.35);
     }
     color += env * F * 0.90 * (0.40 + 0.60 * sheen);
     color += spec * 1.10 * (0.40 + 0.60 * sheen);
-    color += vec3(1.0) * pulse * 0.45 * (0.35 + 0.65 * sheen);
+    color += vec3(1.0) * pulse * 0.32 * (0.35 + 0.65 * sheen);
 
     float fade = 1.0 - smoothstep(3.5, 6.5, inset);
     outColor = mix(base, color, fade);
@@ -404,6 +414,21 @@ void main() {
     float baseLuma = dot(base, vec3(0.299, 0.587, 0.114));
     float baseChroma = max(max(base.r, base.g), base.b) - min(min(base.r, base.g), base.b);
     float richness = clamp(baseLuma * 0.85 + baseChroma * 0.65, 0.0, 1.0);
+
+    // Soft halo: the quad is the shape expanded by `spread`; the original boundary sits at
+    // dist = -spread and the outer edge at dist = 0. A smoothstep falloff gives a band-free
+    // bloom from full strength at the shape to zero at the outer edge in one draw.
+    if ((flags & FLAG_GLOW) != 0) {
+        float spread = max(1.0, float(vParams.y) / 4.0);
+        float t = clamp(-dist / spread, 0.0, 1.0);
+        float falloff = t * t * (3.0 - 2.0 * t);
+        float alpha = baseAlpha * falloff * coverage;
+        if (alpha < 0.002) {
+            discard;
+        }
+        fragColor = vec4(base, alpha) * ColorModulator;
+        return;
+    }
 
     // True 3D bevel normals: flat interior with subtle micro-ripple, smoothly curving
     // across the outer 8px bevel along the SDF gradient. inset = distance inward from edge.
@@ -454,6 +479,8 @@ void main() {
     }
 
     float borderWidth = clamp(thickness, 0.0, 32.0);
+    // Screen-space fragment UV, used by glass and diamond to refract the blurred backdrop.
+    vec2 screenUv = vScreenUv;
 
     /* Interior fill: material-specific shading, with luxury on the bevel and accents. */
     vec3 fillColor;
