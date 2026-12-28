@@ -1,6 +1,7 @@
 package dev.novapremium.module;
 
 import dev.novapremium.module.modules.ArrayListModule;
+import dev.novapremium.module.modules.ArmorDurabilityHudModule;
 import dev.novapremium.module.modules.AutoJumpModule;
 import dev.novapremium.module.modules.AutoMinerModule;
 import dev.novapremium.module.modules.AutoSprintModule;
@@ -19,12 +20,16 @@ import dev.novapremium.module.modules.EntityDistanceModule;
 import dev.novapremium.module.modules.FullbrightModule;
 import dev.novapremium.module.modules.GearHighlightModule;
 import dev.novapremium.module.modules.InfoHudModules;
+import dev.novapremium.module.modules.ItemCooldownHudModule;
+import dev.novapremium.module.modules.MaceSmashIndicatorModule;
 import dev.novapremium.module.modules.NoJumpDelayModule;
 import dev.novapremium.module.modules.ParticlesModule;
 import dev.novapremium.module.modules.PvpSuppliesModule;
 import dev.novapremium.module.modules.SprintResetHelperModule;
 import dev.novapremium.module.modules.TargetHudModule;
 import dev.novapremium.module.modules.ToggleSneakModule;
+import dev.novapremium.module.modules.TotemPopCounterModule;
+import dev.novapremium.module.modules.TrajectoryPredictorModule;
 import dev.novapremium.module.modules.WatermarkModule;
 import dev.novapremium.module.modules.ZoomModule;
 import net.minecraft.client.MinecraftClient;
@@ -52,6 +57,8 @@ public final class ModuleManager {
         register(new GearHighlightModule());
         register(new TargetHudModule());
         register(new CombatIndicatorModule());
+        register(new TotemPopCounterModule());
+        register(new MaceSmashIndicatorModule());
 
         // Movement (1.21 PvP movement pack)
         register(new ToggleSneakModule());
@@ -62,6 +69,8 @@ public final class ModuleManager {
         register(new WatermarkModule());
         register(new ArrayListModule());
         register(new PvpSuppliesModule());
+        register(new ItemCooldownHudModule());
+        register(new ArmorDurabilityHudModule());
         register(new InfoHudModules.Fps());
         register(new InfoHudModules.Cps());
         register(new InfoHudModules.Coordinates());
@@ -79,6 +88,7 @@ public final class ModuleManager {
         register(new FullbrightModule());
         register(new ZoomModule());
         register(new CrosshairModule());
+        register(new TrajectoryPredictorModule());
         register(new GlintSpeedModule());
         register(new ShowOwnNametagModule());
 
@@ -203,6 +213,7 @@ public final class ModuleManager {
     }
 
     public void onDisconnect() {
+        dev.novapremium.util.ShieldStunTracker.reset();
         for (Module module : this.modules) {
             module.onDisconnect();
         }

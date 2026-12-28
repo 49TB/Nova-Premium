@@ -6,13 +6,11 @@ import dev.novapremium.module.Category;
 import dev.novapremium.module.setting.BooleanSetting;
 import dev.novapremium.util.ColorUtils;
 import dev.novapremium.util.RenderUtils;
+import dev.novapremium.util.ShieldStunTracker;
 import dev.novapremium.util.Theme;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.ItemCooldownManager;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.AxeItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Util;
@@ -56,35 +54,10 @@ public final class CombatIndicatorModule extends HudModule {
 
     private final ItemStack shieldIcon = new ItemStack(Items.SHIELD);
     private final ItemStack maceIcon = new ItemStack(Items.MACE);
-    private long enemyShieldStunUntilMs;
 
     public CombatIndicatorModule() {
         super("Combat Indicator", Category.COMBAT,
                 "Shield stun countdown and mace fall distance indicator for 1.21 PvP.", true);
-    }
-
-    /* ------------------------------------------------------------ lifecycle */
-
-    /** Called from the attack hook when the local player strikes {@code attacked}. */
-    public void onAttack(PlayerEntity attacker, Entity attacked) {
-        if (!isEnabled() || mc.player == null || attacker != mc.player) {
-            return;
-        }
-        if (attacked instanceof PlayerEntity victim && victim.isBlocking()
-                && attacker.getMainHandStack().getItem() instanceof AxeItem) {
-            // An axe hit disables a raised shield for five seconds; start the local countdown.
-            this.enemyShieldStunUntilMs = Util.getMeasuringTimeMs() + Math.round(SHIELD_STUN_SECONDS * 1000.0F);
-        }
-    }
-
-    @Override
-    public void onDisable() {
-        this.enemyShieldStunUntilMs = 0L;
-    }
-
-    @Override
-    public void onDisconnect() {
-        this.enemyShieldStunUntilMs = 0L;
     }
 
     /* --------------------------------------------------------------- layout */
@@ -268,8 +241,7 @@ public final class CombatIndicatorModule extends HudModule {
     /* -------------------------------------------------------------- shields */
 
     private float shieldRemaining(long now) {
-        float enemy = Math.max(0.0F, (this.enemyShieldStunUntilMs - now) / 1000.0F);
-        return Math.max(enemy, ownShieldRemaining());
+        return Math.max(ShieldStunTracker.enemyRemainingSeconds(now), ownShieldRemaining());
     }
 
     /** Remaining shield disable time for the local player, read from the item cooldown. */

@@ -15,7 +15,7 @@ ClickGUI with soft-rounded SDF geometry, gold marble veins and the **Nova Gold**
 > or movement exploit, and every helper only adjusts your own client input and sends normal
 > vanilla packets.
 
-Current version: **v2.9.0**.
+Current version: **v2.10.0**.
 
 ## UI
 
@@ -222,16 +222,21 @@ minification and magnification, so it never shows nearest-neighbour stair steps 
 scale. `Logo` draws it through the GUI pipeline; the ClickGUI header, watermark, home screen,
 startup screen and corner plate all reuse the same texture and helper.
 
-## Modules (38)
+## Modules (43)
 
-**Overlay (15)** — Watermark, ArrayList, PvP Supplies (totem, crystal, anchor, glowstone,
+**Overlay (17)** — Watermark, ArrayList, PvP Supplies (totem, crystal, anchor, glowstone,
 golden apple, XP bottle and wind charge counter with a pulsing low totem alert), FPS, CPS,
-Coordinates, Keystrokes, Armor Status, Ping, Speed, Time, Direction, Memory, Entity Count,
+Coordinates, Keystrokes, Armor Status, Item Cooldowns (live bars for Ender Pearls, Wind
+Charges, Chorus Fruit, your disabled shield and an enemy axe stun), Armor Durability
+(equipped pieces with numeric durability, percentage and a pulsing red warning below 20%),
+Ping, Speed, Time, Direction, Memory, Entity Count,
 Player Status.
 
-**Visual (5)** — Fullbright (Night Vision + gamma slider), Zoom (smooth FOV with
+**Visual (6)** — Fullbright (Night Vision + gamma slider), Zoom (smooth FOV with
 magnification), Custom Crosshair (cross/dot styles, distance-based RGBA colouring, hides the
-vanilla crosshair through `InGameHudMixin`), Glint Refinement (glint speed and strength),
+vanilla crosshair through `InGameHudMixin`), Trajectory Predictor (smooth anti-aliased arc
+and landing marker for held or drawn Ender Pearls, Wind Charges, Arrows and Splash
+Potions), Glint Refinement (glint speed and strength),
 Show Own Nametag.
 
 **Utility (4)** — AutoMiner, AutoWalk (Sprint toggle), AutoJump, AutoSprint.
@@ -243,12 +248,15 @@ disconnect.
 **Cosmetics (1)** — Before Name Icon: draws the Nova Premium badge before your name in chat,
 the tab list and your nametag.
 
-**Combat (3)** — Gear Highlight (highlights the best armour, weapon and tool in the
+**Combat (5)** — Gear Highlight (highlights the best armour, weapon and tool in the
 inventory and in any open container), TargetHUD (animated frosted-glass combat card for the
 player or entity you fight, with rounded skin face, win/lose badge, health and absorption
 bars, delayed damage ghost bar, armour and distance) and Combat Indicator (shield stun
 countdown pill from your own item cooldown or an axe hit on a blocking player, plus a mace
-fall distance pill with a READY highlight).
+fall distance pill with a READY highlight), Totem Pop Counter (per-player totem pop counts
+from entity status 35, clean pop notifications and a remaining-totem HUD card) and Mace
+Smash Indicator (crosshair pill with live fall distance, predicted smash damage and
+multiplier, with a pulsing LETHAL highlight).
 
 **Movement (3)** — Toggle Sneak (sneak-key toggle with menu persistence, automatic
 flight/vehicle disable and a themed `Sneaking` HUD pill), No Jump Delay (clears the 10-tick
@@ -346,8 +354,9 @@ The requested deep-render modules are still absent: 360° Freelook (camera mixin
 Waypoints with beacon beams and distance labels (world render pass), 3D item physics,
 per-entity hit-colour overlays and real entity culling hooks. Each needs render-pipeline or
 camera internals that could not be verified without a 1.21.11 build environment, so they are
-documented rather than guessed at. Combat ships Gear Highlight, TargetHUD and Combat
-Indicator; Movement ships Toggle Sneak, No Jump Delay and Sprint Reset Helper.
+documented rather than guessed at. Combat ships Gear Highlight, TargetHUD, Combat Indicator,
+Totem Pop Counter and Mace Smash Indicator; Movement ships Toggle Sneak, No Jump Delay
+and Sprint Reset Helper.
 
 Three requested features are delivered in a reduced form:
 
@@ -382,7 +391,7 @@ Fabric Loom `1.19.7` (pinned for reproducible CI) and the committed Gradle `9.9.
 ./gradlew build    # Windows: gradlew.bat build
 ```
 
-Jar: `build/libs/nova-premium-2.9.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
+Jar: `build/libs/nova-premium-2.10.0.jar`. Requires Fabric Loader 0.20+ and Fabric API
 0.141.6+1.21.11.
 
 ### Automated GitHub build (direct `.jar`, no `.zip`)

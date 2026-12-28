@@ -25,7 +25,9 @@ public final class HudLayout {
     /** Cascade order of the compact information pills in the left and right columns. */
     private static final String[] INFO_COLUMNS = {
             "FPS", "CPS", "Coordinates", "Ping", "Speed", "Time", "Direction", "Memory",
-            "Entity Count", "Player Status", "PvP Supplies", "TargetHUD", "Toggle Sneak"
+            "Entity Count", "Player Status", "PvP Supplies", "Totem Pop Counter",
+            "Item Cooldowns", "Armor Durability", "TargetHUD", "Toggle Sneak",
+            "Mace Smash Indicator"
     };
     private static boolean clamped;
     private static String pendingWatermarkRelocation;
